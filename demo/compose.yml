@@ -1,0 +1,61 @@
+# The demo: statio over an invented past, and the sample site sending it events while a stand-in
+# for visitors browses it. The past and the sign-in are kept in the data volume from one run to
+# the next. See docs/demo.md.
+#
+#   ./scripts/run_demo.sh
+#
+# then http://statio.localhost:8080, signed in as demo with the password demodemo, and the sample
+# site at http://site.localhost:8081.
+name: statio-demo
+
+services:
+  # `statio demo`: the real statio, filling an empty store with an invented past first.
+  statio:
+    build:
+      context: ..
+    # Another name keeps a screenshot run from retagging the demo you run yourself.
+    image: ${DEMO_IMAGE:-statio-demo:dev}
+    command: ["demo"]
+    environment:
+      STATIO_PUBLIC_URL: http://statio.localhost:${DEMO_PORT:-8080}
+      # A moment, as 2026-03-14T15:00:00Z, stills the demo there: the same past on every run,
+      # and nothing happening. Unset, it lives. The screenshots set it.
+      STATIO_DEMO_AT: ${STATIO_DEMO_AT:-}
+      # The sample site's key, which the site is given below: the one way in for its events.
+      STATIO_DEMO_KEY: ${STATIO_DEMO_KEY:-statio_key_d3e0d3e0d3e0_harbor-tapes-sample-site}
+      # Where the stand-in for visitors finds the site, on the demo's own network, and where a
+      # browser finds it, which its events' links start with.
+      STATIO_DEMO_SITE: http://site:8081
+      STATIO_DEMO_SITE_URL: http://site.localhost:${DEMO_SITE_PORT:-8081}
+    healthcheck:
+      test: ["CMD", "statio", "healthcheck"]
+      interval: 1s
+      # The first start invents 90 days before it serves anything.
+      start_period: 3m
+      start_interval: 1s
+    volumes:
+      - data:/data
+    ports:
+      - "${DEMO_PORT:-8080}:80"
+
+  # The sample site, sending its events to statio with the demo's key. The stand-in for visitors
+  # reaches it from the demo's private network, as a proxy would, naming each visitor's address in
+  # X-Forwarded-For.
+  site:
+    build:
+      context: ..
+      dockerfile: demo/site/Dockerfile
+    image: ${DEMO_SITE_IMAGE:-statio-demo-site:dev}
+    depends_on:
+      statio:
+        condition: service_healthy
+    environment:
+      STATIO_URL: http://statio:80
+      STATIO_KEY: ${STATIO_DEMO_KEY:-statio_key_d3e0d3e0d3e0_harbor-tapes-sample-site}
+      SITE_URL: http://site.localhost:${DEMO_SITE_PORT:-8081}
+      TRUSTED_PROXIES: private
+    ports:
+      - "${DEMO_SITE_PORT:-8081}:8081"
+
+volumes:
+  data:

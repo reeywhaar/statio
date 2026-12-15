@@ -1,0 +1,188 @@
+@import "tailwindcss";
+
+/*
+ * Semantic tokens, not colors. Components name what a color is for; this is the only file
+ * that says what those are, each light and then dark: light-dark() picks by the page's
+ * color-scheme, which is the system's unless one was chosen (data-scheme, below).
+ *
+ * visitors is the line every chart has whatever the project's types are, in ink rather than a
+ * palette color, so it never reads as one more type. bot marks a bot wherever one is named.
+ */
+@theme {
+  --color-bg: light-dark(#ffffff, #202226);
+  --color-page: light-dark(#fafafa, #17181b);
+  --color-fg: light-dark(#1f2329, #e7e9ee);
+  --color-muted: light-dark(#5f6672, #a2a8b4);
+  --color-faint: light-dark(#80868f, #7d8490);
+  --color-line: light-dark(#e3e5e8, #31343a);
+  --color-fill: light-dark(#f0f1f3, #2a2c31);
+  --color-control: light-dark(#f2f3f5, #2a2c31);
+  --color-control-hover: light-dark(#e8eaed, #33363c);
+  /* Teal, and white on it, at 5.5:1 in light. */
+  --color-brand: light-dark(#0f766e, #14a094);
+  --color-brand-ink: #ffffff;
+  --color-accent: light-dark(#b91c1c, #f87171);
+  --color-grid: light-dark(#eceef1, #2a2c31);
+  --color-axis: light-dark(#c9cdd3, #3b3f46);
+  --color-visitors: light-dark(#3d4452, #c3c8d2);
+  --color-bot: light-dark(#7c4dbd, #b292e6);
+  /* What cannot happen yet, and why: not a failure. */
+  --color-warn: light-dark(#b45309, #f59e0b);
+  --color-code-bg: light-dark(#f6f7f9, #1b1d21);
+}
+
+/*
+ * An event type's color, by the number the project gives it: the API's color, from 1. The
+ * appstoreanalytics palette's first twelve, in its order, checked with the dataviz validator as
+ * one list against the cards they are drawn on, in both schemes; the first is darker in dark, to
+ * stay inside the band the validator keeps marks to. Under 3:1 for some, so every chart has its
+ * table and every line its labelled tile.
+ *
+ * Outside @theme: Tailwind emits a theme variable only where a class names it, and these are
+ * named by number, from code.
+ */
+:root {
+  --color-series-1: light-dark(#ef9204, #d98614);
+  --color-series-2: light-dark(#c83d22, #b32707);
+  --color-series-3: light-dark(#2ec6c1, #01a9a6);
+  --color-series-4: light-dark(#ab46a0, #97338d);
+  --color-series-5: light-dark(#fc829c, #de6782);
+  --color-series-6: light-dark(#8d58b7, #7b46a4);
+  --color-series-7: light-dark(#3ac0e0, #0ba4c4);
+  --color-series-8: light-dark(#ad5d00, #944f04);
+  --color-series-9: light-dark(#65c67d, #49ab64);
+  --color-series-10: light-dark(#c23d61, #ad2751);
+  --color-series-11: light-dark(#c597ed, #aa7cd1);
+  --color-series-12: light-dark(#3c72cb, #2a5fb7);
+}
+
+/*
+ * Horizontal padding: the page's gutters, and the insides of what sits on it, its cards, rows and
+ * dialogs. One value, so they all line up; on a phone, half of it, where width is short.
+ */
+:root {
+  --h-padding: 1rem;
+}
+
+@media (width < 40rem) {
+  :root {
+    --h-padding: calc(1rem / 2);
+  }
+}
+
+/* Firefox gives a disabled control no cursor of its own, so it takes its parent's: auto, which
+   over a button's label is the text cursor. A button disabled while its request runs, under the
+   pointer that pressed it, turned it into a caret. */
+:where(button, [role="button"]):disabled,
+[aria-disabled="true"] {
+  cursor: default;
+}
+
+/* Everything that is not a field takes a ring: focus-visible, so a click does not leave one. */
+:where(a, button, summary, [role="button"]):focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+/* Text at the size it was set at, on a phone turned sideways too. */
+html {
+  text-size-adjust: 100%;
+}
+
+/* Without this a light page renders a dark-mode select, and the first paint flashes. One chosen
+   in the header is kept in the browser and set on the page before it is drawn. */
+:root {
+  color-scheme: light dark;
+  accent-color: var(--color-brand);
+}
+
+:root[data-scheme="light"] {
+  color-scheme: light;
+}
+
+:root[data-scheme="dark"] {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-fg);
+}
+
+/* A checkbox drawn rather than the browser's: accent-color leaves the tick's color to the
+   browser. The tick is the brand's ink, white, written in since a data URL reads no variable. */
+/* What is pressed, not read: clicking it quickly selects no text. */
+button,
+label:has(> input[type="checkbox"]) {
+  user-select: none;
+}
+
+input[type="checkbox"] {
+  appearance: none;
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  border: 1.5px solid var(--color-axis);
+  border-radius: 4px;
+  background: var(--color-bg) center / 100% 100% no-repeat;
+  cursor: pointer;
+}
+input[type="checkbox"]:checked {
+  border-color: var(--color-brand);
+  background-color: var(--color-brand);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+/* Something on its way: a band of lighter gray traveling across a darker one, which reads as
+   waiting rather than as broken. */
+@keyframes dummy {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+.dummy {
+  background-image: linear-gradient(
+    90deg,
+    var(--color-fill) 25%,
+    var(--color-line) 37%,
+    var(--color-fill) 63%
+  );
+  background-size: 400% 100%;
+  animation: dummy 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dummy {
+    animation: none;
+    background-image: none;
+    background-color: var(--color-fill);
+  }
+}
+
+/* What floats over the page: a dialog, a menu's panel. */
+@utility raised {
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.08),
+    0 12px 32px rgb(0 0 0 / 0.18);
+}
+
+/* Labels are small caps. */
+@utility caps {
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.04em;
+}
+
+/* A scrollbar for a strip, not a page: thin, and the color of a line. */
+@utility scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}

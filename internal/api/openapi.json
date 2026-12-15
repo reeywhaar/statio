@@ -1,0 +1,2583 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "statio",
+  "version": "1",
+  "description": "Analytics for the sites one runs, sent by their servers. JSON in and out; times are Unix seconds; the dashboard's hours, days and months are UTC. A route's x-statio-scope says which token takes it: a read token every read route, a write token every route but events, which only a project's key sends. docs/api.md and docs/events.md have the reasons."
+ },
+ "components": {
+  "securitySchemes": {
+   "token": {
+    "type": "http",
+    "scheme": "bearer",
+    "description": "An API token, statio_token_\u2026, made under Settings."
+   },
+   "key": {
+    "type": "http",
+    "scheme": "bearer",
+    "description": "A project's key, statio_key_\u2026, made under the project's Keys."
+   }
+  },
+  "responses": {
+   "Refusal": {
+    "description": "A refusal. The code is the contract; the message is for a person.",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Refusal"
+      }
+     }
+    }
+   }
+  },
+  "schemas": {
+   "Refusal": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "const": false
+     },
+     "code": {
+      "type": "string",
+      "enum": [
+       "invalid",
+       "unauthenticated",
+       "forbidden",
+       "not_found",
+       "conflict",
+       "body_too_large",
+       "unsupported_media_type",
+       "rate_limited",
+       "internal"
+      ]
+     },
+     "message": {
+      "type": "string"
+     }
+    }
+   },
+   "Project": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "retention": {
+      "type": "string",
+      "enum": [
+       "3mo",
+       "1y",
+       "forever"
+      ]
+     },
+     "created": {
+      "type": "integer"
+     },
+     "visitorBadges": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 5,
+      "description": "Keys of visitor data whose values the pages show as badges under a visitor's id, in order."
+     }
+    }
+   },
+   "ProjectSummary": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/Project"
+     },
+     {
+      "type": "object",
+      "properties": {
+       "visitors": {
+        "type": "integer",
+        "description": "People in the last 30 days."
+       },
+       "events": {
+        "type": "integer",
+        "description": "People's events in the last 30 days."
+       },
+       "daily": {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        },
+        "description": "The list's only: visitors of each of the 30 UTC days to today's, the oldest first."
+       }
+      }
+     }
+    ]
+   },
+   "EventType": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "slug": {
+      "type": "string"
+     },
+     "label": {
+      "type": "string"
+     },
+     "color": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 12
+     },
+     "created": {
+      "type": "integer"
+     },
+     "events": {
+      "type": "integer"
+     },
+     "lastEvent": {
+      "type": "integer"
+     }
+    }
+   },
+   "Key": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "created": {
+      "type": "integer"
+     },
+     "lastUsed": {
+      "type": "integer"
+     }
+    }
+   },
+   "Event": {
+    "type": "object",
+    "required": [
+     "type",
+     "name",
+     "visitor"
+    ],
+    "properties": {
+     "type": {
+      "type": "string",
+      "description": "The slug of one of the project's event types."
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 512
+     },
+     "link": {
+      "type": "string",
+      "maxLength": 2048,
+      "description": "Absolute, or relative to request.url."
+     },
+     "tag": {
+      "type": "string",
+      "maxLength": 128
+     },
+     "visitor": {
+      "description": "The site's id for whoever it is from, or an object of the id and what the site says of them. For a bot, unread.",
+      "oneOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "object",
+        "required": [
+         "id"
+        ],
+        "properties": {
+         "id": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "data": {
+          "type": "object",
+          "maxProperties": 20,
+          "description": "Strings by key, keys of 1 to 64 letters, digits, underscores and dashes, values of up to 256 characters. null or empty takes a key away. Each key keeps its newest value; a filter names it as visitor.data.<key>.",
+          "additionalProperties": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "maxLength": 256
+          }
+         }
+        }
+       }
+      ]
+     },
+     "at": {
+      "type": "number",
+      "description": "When it happened, in Unix seconds, for a history sent later. Left out, when it arrives. More than a minute ahead, or older than the project keeps events, is dropped as invalid."
+     },
+     "request": {
+      "type": "object",
+      "properties": {
+       "ip": {
+        "type": "string"
+       },
+       "url": {
+        "type": "string",
+        "format": "uri"
+       },
+       "headers": {
+        "type": "object",
+        "additionalProperties": {
+         "oneOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          }
+         ]
+        },
+        "description": "User-Agent, Accept-Language and Referer are read; the rest let go."
+       }
+      }
+     }
+    }
+   },
+   "Accepted": {
+    "type": "object",
+    "properties": {
+     "accepted": {
+      "type": "boolean"
+     },
+     "code": {
+      "type": "string",
+      "enum": [
+       "unknown_type",
+       "invalid"
+      ]
+     },
+     "message": {
+      "type": "string"
+     }
+    }
+   },
+   "Stats": {
+    "type": "object",
+    "properties": {
+     "period": {
+      "type": "string"
+     },
+     "from": {
+      "type": "integer"
+     },
+     "to": {
+      "type": "integer"
+     },
+     "step": {
+      "type": "string",
+      "enum": [
+       "hour",
+       "day",
+       "month"
+      ]
+     },
+     "totals": {
+      "type": "object",
+      "properties": {
+       "visitors": {
+        "type": "integer"
+       },
+       "bots": {
+        "type": "integer"
+       },
+       "types": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "object",
+         "properties": {
+          "events": {
+           "type": "integer"
+          },
+          "bots": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     },
+     "buckets": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "at": {
+         "type": "integer"
+        },
+        "visitors": {
+         "type": "integer"
+        },
+        "types": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "integer"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "Row": {
+    "type": "object",
+    "properties": {
+     "key": {
+      "type": "string"
+     },
+     "events": {
+      "type": "integer"
+     },
+     "visitors": {
+      "type": "integer"
+     },
+     "link": {
+      "type": "string"
+     },
+     "medium": {
+      "type": "string"
+     },
+     "campaign": {
+      "type": "string"
+     },
+     "bot": {
+      "type": "boolean"
+     },
+     "lastSeen": {
+      "type": "integer"
+     },
+     "country": {
+      "type": "string"
+     },
+     "browser": {
+      "type": "string"
+     },
+     "dataKey": {
+      "type": "string",
+      "description": "data: the key whose value key is."
+     },
+     "badges": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "key": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "visitors: the values of their data the project's visitorBadges name, in order; left out where they have none."
+     }
+    }
+   },
+   "LogEvent": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "at": {
+      "type": "integer"
+     },
+     "type": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "link": {
+      "type": "string"
+     },
+     "tag": {
+      "type": "string"
+     },
+     "visitor": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "bot": {
+        "type": "boolean"
+       },
+       "badges": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "key": {
+           "type": "string"
+          },
+          "value": {
+           "type": "string"
+          }
+         }
+        },
+        "description": "The values of their data the project's visitorBadges name, in order; left out where they have none."
+       }
+      }
+     },
+     "ip": {
+      "type": "string"
+     },
+     "country": {
+      "type": "string"
+     },
+     "network": {
+      "oneOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "owner": {
+          "type": "string"
+         },
+         "country": {
+          "type": "string"
+         }
+        }
+       }
+      ]
+     },
+     "browser": {
+      "type": "string"
+     },
+     "os": {
+      "type": "string"
+     },
+     "device": {
+      "type": "string"
+     },
+     "userAgent": {
+      "type": "string"
+     }
+    }
+   },
+   "Visitor": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "bot": {
+      "type": "boolean"
+     },
+     "firstSeen": {
+      "type": "integer"
+     },
+     "lastSeen": {
+      "type": "integer"
+     },
+     "referrer": {
+      "type": "string"
+     },
+     "campaign": {
+      "oneOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "source": {
+          "type": "string"
+         },
+         "medium": {
+          "type": "string"
+         },
+         "campaign": {
+          "type": "string"
+         },
+         "term": {
+          "type": "string"
+         },
+         "content": {
+          "type": "string"
+         }
+        }
+       }
+      ]
+     },
+     "language": {
+      "type": "string"
+     },
+     "userAgents": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "userAgent": {
+         "type": "string"
+        },
+        "browser": {
+         "type": "string"
+        },
+        "os": {
+         "type": "string"
+        },
+        "device": {
+         "type": "string"
+        },
+        "lastSeen": {
+         "type": "integer"
+        }
+       }
+      }
+     },
+     "addresses": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "ip": {
+         "type": "string"
+        },
+        "country": {
+         "type": "string"
+        },
+        "network": {
+         "oneOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "object"
+          }
+         ]
+        },
+        "lastSeen": {
+         "type": "integer"
+        }
+       }
+      }
+     },
+     "data": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "What the site has said of them, by key."
+     }
+    }
+   }
+  }
+ },
+ "security": [
+  {
+   "token": []
+  }
+ ],
+ "paths": {
+  "/api/v1/events": {
+   "post": {
+    "summary": "Send an event, from a site's server.",
+    "x-statio-scope": "key",
+    "responses": {
+     "202": {
+      "description": "Whether it was counted, and why not.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Accepted"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Event"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "key": []
+     }
+    ]
+   }
+  },
+  "/api/v1/events/bulk": {
+   "post": {
+    "summary": "Send up to 1000 events at once: a history, from a site's server or an import. The events that can be counted are written together.",
+    "x-statio-scope": "key",
+    "security": [
+     {
+      "key": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "array",
+        "maxItems": 1000,
+        "items": {
+         "$ref": "#/components/schemas/Event"
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "How many were counted, and which were not, by their place in the array.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "accepted": {
+           "type": "integer"
+          },
+          "dropped": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "index": {
+              "type": "integer"
+             },
+             "code": {
+              "type": "string",
+              "enum": [
+               "unknown_type",
+               "invalid"
+              ]
+             },
+             "message": {
+              "type": "string"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    }
+   }
+  },
+  "/api/v1/projects": {
+   "get": {
+    "summary": "The token's user's projects, by name.",
+    "x-statio-scope": "read",
+    "responses": {
+     "200": {
+      "description": "Projects.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "projects": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/ProjectSummary"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    }
+   },
+   "post": {
+    "summary": "Make a project.",
+    "x-statio-scope": "write",
+    "responses": {
+     "201": {
+      "description": "The project.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "project": {
+           "$ref": "#/components/schemas/Project"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "name"
+        ],
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "retention": {
+          "type": "string",
+          "enum": [
+           "3mo",
+           "1y",
+           "forever"
+          ]
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/projects/{id}": {
+   "get": {
+    "summary": "A project.",
+    "x-statio-scope": "read",
+    "responses": {
+     "200": {
+      "description": "The project.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "project": {
+           "$ref": "#/components/schemas/Project"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "A project's id, as p_3f9a1c0d2b7e.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "patch": {
+    "summary": "Rename a project or change its retention. A shorter one deletes what is older at once, in the background.",
+    "x-statio-scope": "write",
+    "responses": {
+     "200": {
+      "description": "The project.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "project": {
+           "$ref": "#/components/schemas/Project"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "A project's id, as p_3f9a1c0d2b7e.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "retention": {
+          "type": "string",
+          "enum": [
+           "3mo",
+           "1y",
+           "forever"
+          ]
+         },
+         "visitorBadges": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "maxItems": 5,
+          "description": "Keys of visitor data to show as badges under a visitor's id, in order; [] shows none."
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "summary": "Delete a project, with its types, keys, events and visitors.",
+    "x-statio-scope": "write",
+    "responses": {
+     "204": {
+      "description": "Gone."
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "A project's id, as p_3f9a1c0d2b7e.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/projects/{id}/older": {
+   "get": {
+    "summary": "How many events a retention would delete now.",
+    "x-statio-scope": "read",
+    "responses": {
+     "200": {
+      "description": "The count.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "events": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "A project's id, as p_3f9a1c0d2b7e.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "retention",
+      "in": "query",
+      "required": true,
+      "description": "3mo, 1y or forever.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/projects/{id}/types": {
+   "get": {
+    "summary": "A project's event types, in the dashboard's order.",
+    "x-statio-scope": "read",
+    "responses": {
+     "200": {
+      "description": "Types.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "types": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/EventType"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "A project's id, as p_3f9a1c0d2b7e.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "post": {
+    "summary": "Add an event type.",
+    "x-statio-scope": "write",
+    "responses": {
+     "201": {
+      "description": "The type.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "$ref": "#/components/schemas/EventType"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "A project's id, as p_3f9a1c0d2b7e.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "slug",
+         "label"
+        ],
+        "properties": {
+         "slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$"
+         },
+         "label": {
+          "type": "string"
+         },
+         "color": {
+          "type": "integer"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/projects/{id}/types/{type}": {
+   "patch": {
+    "summary": "Change an event type. Its events stay its own under a new slug.",
+    "x-statio-scope": "write",
+    "responses": {
+     "200": {
+      "description": "The type.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "$ref": "#/components/schemas/EventType"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "A project's id, as p_3f9a1c0d2b7e.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "type",
+      "in": "path",
+      "required": true,
+      "description": "An event type's id.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "slug": {
+          "type": "string"
+         },
+         "label": {
+          "type": "string"
+         },
+         "color": {
+          "type": "integer"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "summary": "Delete an event type, with its events.",
+    "x-statio-scope": "write",
+    "responses": {
+     "204": {
+      "description": "Gone."
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "A project's id, as p_3f9a1c0d2b7e.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "type",
+      "in": "path",
+      "required": true,
+      "description": "An event type's id.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/projects/{id}/keys": {
+   "get": {
+    "summary": "A project's keys, newest first.",
+    "x-statio-scope": "read",
+    "responses": {
+     "200": {
+      "description": "Keys.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "keys": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Key"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "A project's id, as p_3f9a1c0d2b7e.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "post": {
+    "summary": "Make a key. secret is the whole key, in this answer and nowhere else.",
+    "x-statio-scope": "write",
+    "responses": {
+     "201": {
+      "description": "The key.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "key": {
+           "$ref": "#/components/schemas/Key"
+          },
+          "secret": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "A project's id, as p_3f9a1c0d2b7e.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "name"
+        ],
+        "properties": {
+         "name": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/projects/{id}/keys/{key}": {
+   "delete": {
+    "summary": "Delete a key; it stops working at once.",
+    "x-statio-scope": "write",
+    "responses": {
+     "204": {
+      "description": "Gone."
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "A project's id, as p_3f9a1c0d2b7e.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "description": "A key's id.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/projects/{id}/stats": {
+   "get": {
+    "summary": "The tiles and the chart.",
+    "x-statio-scope": "read",
+    "responses": {
+     "200": {
+      "description": "Stats.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Stats"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "A project's id, as p_3f9a1c0d2b7e.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "description": "The period.",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "24h",
+        "7d",
+        "30d",
+        "90d",
+        "12mo",
+        "all"
+       ],
+       "default": "30d"
+      }
+     },
+     {
+      "name": "who",
+      "in": "query",
+      "required": false,
+      "description": "Whose events.",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "people",
+        "bots",
+        "all"
+       ],
+       "default": "people"
+      }
+     },
+     {
+      "name": "type",
+      "in": "query",
+      "required": false,
+      "description": "An event type's slug.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "types",
+      "in": "query",
+      "required": false,
+      "description": "Only these types' events, slugs separated by commas.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "name",
+      "in": "query",
+      "required": false,
+      "description": "A name.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "tag",
+      "in": "query",
+      "required": false,
+      "description": "A tag.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "referrer",
+      "in": "query",
+      "required": false,
+      "description": "A referrer's host, or direct for none.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "source",
+      "in": "query",
+      "required": false,
+      "description": "A campaign's source.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "campaign",
+      "in": "query",
+      "required": false,
+      "description": "A campaign's name.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "country",
+      "in": "query",
+      "required": false,
+      "description": "An ISO 3166 code, or unknown.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "browser",
+      "in": "query",
+      "required": false,
+      "description": "A browser, or unknown.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "os",
+      "in": "query",
+      "required": false,
+      "description": "A system, or unknown.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "device",
+      "in": "query",
+      "required": false,
+      "description": "desktop, phone, tablet or unknown.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "visitor",
+      "in": "query",
+      "required": false,
+      "description": "A visitor's UUID, or part of one: every visitor whose id holds it.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "ip",
+      "in": "query",
+      "required": false,
+      "description": "An address events came from, IPv4 or IPv6.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.type",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `type` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.name",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `name` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.tag",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `tag` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.referrer",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `referrer` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.source",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `source` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.campaign",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `campaign` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.country",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `country` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.browser",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `browser` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.os",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `os` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.device",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `device` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.visitor",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `visitor` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.ip",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `ip` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "description": "Visitor data filters as visitor.data.{key}=value, and not.visitor.data.{key}=value to leave one out."
+   }
+  },
+  "/api/v1/projects/{id}/lists/{list}": {
+   "get": {
+    "summary": "The most counted, by one thing.",
+    "x-statio-scope": "read",
+    "responses": {
+     "200": {
+      "description": "Rows, and how many there are past the limit too.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "rows": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Row"
+           }
+          },
+          "total": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "A project's id, as p_3f9a1c0d2b7e.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "list",
+      "in": "path",
+      "required": true,
+      "description": "What to count by.",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "names",
+        "tags",
+        "referrers",
+        "campaigns",
+        "countries",
+        "browsers",
+        "os",
+        "devices",
+        "visitors",
+        "data"
+       ]
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "description": "Rows.",
+      "schema": {
+       "type": "integer",
+       "minimum": 10,
+       "maximum": 1000,
+       "default": 10
+      }
+     },
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "description": "The period.",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "24h",
+        "7d",
+        "30d",
+        "90d",
+        "12mo",
+        "all"
+       ],
+       "default": "30d"
+      }
+     },
+     {
+      "name": "who",
+      "in": "query",
+      "required": false,
+      "description": "Whose events.",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "people",
+        "bots",
+        "all"
+       ],
+       "default": "people"
+      }
+     },
+     {
+      "name": "type",
+      "in": "query",
+      "required": false,
+      "description": "An event type's slug.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "types",
+      "in": "query",
+      "required": false,
+      "description": "Only these types' events, slugs separated by commas.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "name",
+      "in": "query",
+      "required": false,
+      "description": "A name.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "tag",
+      "in": "query",
+      "required": false,
+      "description": "A tag.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "referrer",
+      "in": "query",
+      "required": false,
+      "description": "A referrer's host, or direct for none.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "source",
+      "in": "query",
+      "required": false,
+      "description": "A campaign's source.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "campaign",
+      "in": "query",
+      "required": false,
+      "description": "A campaign's name.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "country",
+      "in": "query",
+      "required": false,
+      "description": "An ISO 3166 code, or unknown.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "browser",
+      "in": "query",
+      "required": false,
+      "description": "A browser, or unknown.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "os",
+      "in": "query",
+      "required": false,
+      "description": "A system, or unknown.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "device",
+      "in": "query",
+      "required": false,
+      "description": "desktop, phone, tablet or unknown.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "visitor",
+      "in": "query",
+      "required": false,
+      "description": "A visitor's UUID, or part of one: every visitor whose id holds it.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "ip",
+      "in": "query",
+      "required": false,
+      "description": "An address events came from, IPv4 or IPv6.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.type",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `type` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.name",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `name` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.tag",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `tag` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.referrer",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `referrer` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.source",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `source` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.campaign",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `campaign` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.country",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `country` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.browser",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `browser` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.os",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `os` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.device",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `device` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.visitor",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `visitor` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.ip",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `ip` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "description": "Visitor data filters as visitor.data.{key}=value, and not.visitor.data.{key}=value to leave one out."
+   }
+  },
+  "/api/v1/projects/{id}/events": {
+   "get": {
+    "summary": "The log: events newest first, 100 a page.",
+    "x-statio-scope": "read",
+    "responses": {
+     "200": {
+      "description": "A page.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "events": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/LogEvent"
+           }
+          },
+          "older": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "newer": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "A project's id, as p_3f9a1c0d2b7e.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "description": "An event's id.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "description": "An event's id.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "description": "The period.",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "24h",
+        "7d",
+        "30d",
+        "90d",
+        "12mo",
+        "all"
+       ],
+       "default": "30d"
+      }
+     },
+     {
+      "name": "who",
+      "in": "query",
+      "required": false,
+      "description": "Whose events.",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "people",
+        "bots",
+        "all"
+       ],
+       "default": "people"
+      }
+     },
+     {
+      "name": "type",
+      "in": "query",
+      "required": false,
+      "description": "An event type's slug.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "types",
+      "in": "query",
+      "required": false,
+      "description": "Only these types' events, slugs separated by commas.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "name",
+      "in": "query",
+      "required": false,
+      "description": "A name.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "tag",
+      "in": "query",
+      "required": false,
+      "description": "A tag.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "referrer",
+      "in": "query",
+      "required": false,
+      "description": "A referrer's host, or direct for none.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "source",
+      "in": "query",
+      "required": false,
+      "description": "A campaign's source.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "campaign",
+      "in": "query",
+      "required": false,
+      "description": "A campaign's name.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "country",
+      "in": "query",
+      "required": false,
+      "description": "An ISO 3166 code, or unknown.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "browser",
+      "in": "query",
+      "required": false,
+      "description": "A browser, or unknown.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "os",
+      "in": "query",
+      "required": false,
+      "description": "A system, or unknown.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "device",
+      "in": "query",
+      "required": false,
+      "description": "desktop, phone, tablet or unknown.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "visitor",
+      "in": "query",
+      "required": false,
+      "description": "A visitor's UUID, or part of one: every visitor whose id holds it.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "ip",
+      "in": "query",
+      "required": false,
+      "description": "An address events came from, IPv4 or IPv6.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.type",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `type` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.name",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `name` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.tag",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `tag` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.referrer",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `referrer` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.source",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `source` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.campaign",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `campaign` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.country",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `country` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.browser",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `browser` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.os",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `os` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.device",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `device` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.visitor",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `visitor` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.ip",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `ip` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "description": "Visitor data filters as visitor.data.{key}=value, and not.visitor.data.{key}=value to leave one out."
+   }
+  },
+  "/api/v1/projects/{id}/visitors/{visitor}": {
+   "get": {
+    "summary": "All a project knows of a visitor.",
+    "x-statio-scope": "read",
+    "responses": {
+     "200": {
+      "description": "The visitor.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Visitor"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "A project's id, as p_3f9a1c0d2b7e.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "visitor",
+      "in": "path",
+      "required": true,
+      "description": "A visitor's UUID.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/projects/{id}/live": {
+   "get": {
+    "summary": "The last 30 minutes, under the filters but not the period.",
+    "x-statio-scope": "read",
+    "responses": {
+     "200": {
+      "description": "Live.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "now": {
+           "type": "integer"
+          },
+          "minutes": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "at": {
+              "type": "integer"
+             },
+             "events": {
+              "type": "integer"
+             }
+            }
+           }
+          },
+          "events": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/LogEvent"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "A project's id, as p_3f9a1c0d2b7e.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "description": "An event's id.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "who",
+      "in": "query",
+      "required": false,
+      "description": "Whose events.",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "people",
+        "bots",
+        "all"
+       ],
+       "default": "people"
+      }
+     },
+     {
+      "name": "type",
+      "in": "query",
+      "required": false,
+      "description": "An event type's slug.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "types",
+      "in": "query",
+      "required": false,
+      "description": "Only these types' events, slugs separated by commas.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "name",
+      "in": "query",
+      "required": false,
+      "description": "A name.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "tag",
+      "in": "query",
+      "required": false,
+      "description": "A tag.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "referrer",
+      "in": "query",
+      "required": false,
+      "description": "A referrer's host, or direct for none.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "source",
+      "in": "query",
+      "required": false,
+      "description": "A campaign's source.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "campaign",
+      "in": "query",
+      "required": false,
+      "description": "A campaign's name.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "country",
+      "in": "query",
+      "required": false,
+      "description": "An ISO 3166 code, or unknown.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "browser",
+      "in": "query",
+      "required": false,
+      "description": "A browser, or unknown.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "os",
+      "in": "query",
+      "required": false,
+      "description": "A system, or unknown.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "device",
+      "in": "query",
+      "required": false,
+      "description": "desktop, phone, tablet or unknown.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "visitor",
+      "in": "query",
+      "required": false,
+      "description": "A visitor's UUID, or part of one: every visitor whose id holds it.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "ip",
+      "in": "query",
+      "required": false,
+      "description": "An address events came from, IPv4 or IPv6.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.type",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `type` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.name",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `name` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.tag",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `tag` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.referrer",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `referrer` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.source",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `source` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.campaign",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `campaign` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.country",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `country` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.browser",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `browser` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.os",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `os` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.device",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `device` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.visitor",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `visitor` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.ip",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `ip` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "description": "Visitor data filters as visitor.data.{key}=value, and not.visitor.data.{key}=value to leave one out."
+   }
+  }
+ }
+}

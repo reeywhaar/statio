@@ -1,0 +1,145 @@
+/**
+ * Times, counts and names as a person reads them. Times arrive as Unix seconds. Dates are written
+ * as ISO 8601 writes them whatever the locale; the dashboard's are UTC, the same day for everybody
+ * who looks, and everything else is in the browser's own zone.
+ */
+
+import type { Step } from "@app/api/types";
+
+export const two = (n: number) => String(n).padStart(2, "0");
+
+const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const compact = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+/** A count in full, for a table's column and a tile: 12,345. */
+export function full(n: number): string {
+  return whole.format(n);
+}
+
+/** A count in full under ten thousand, and compact above: 1,284 / 12.9K / 4.2M. */
+export function count(n: number): string {
+  return Math.abs(n) < 10_000 ? whole.format(n) : compact.format(n);
+}
+
+/** A count and what it counts, one or many: 1 event, 2 events. */
+export function counted(n: number, one: string, many: string): string {
+  return `${full(n)} ${n === 1 ? one : many}`;
+}
+
+const units: [number, string][] = [
+  [7 * 86400, "w"],
+  [86400, "d"],
+  [3600, "h"],
+  [60, "m"],
+  [1, "s"],
+];
+
+/** A span of seconds, in its two largest units: "1d 4h", "12m", "45s". */
+export function span(seconds: number): string {
+  if (seconds <= 0) return "0s";
+  const parts: string[] = [];
+  let left = Math.round(seconds);
+  for (const [length, unit] of units) {
+    if (left >= length) {
+      parts.push(`${Math.floor(left / length)}${unit}`);
+      left %= length;
+    }
+    if (parts.length === 2) break;
+  }
+  return parts.join(" ");
+}
+
+/** How long ago, roughly: "just now", "5m ago", "3h ago", "2d ago". */
+export function ago(at: number, now = Date.now() / 1000): string {
+  const d = now - at;
+  if (d < 45) return "just now";
+  return `${span(d).split(" ")[0]} ago`;
+}
+
+/** How long until, roughly: "in 3h". */
+export function until(at: number, now = Date.now() / 1000): string {
+  const d = at - now;
+  if (d <= 0) return "now";
+  return `in ${span(d).split(" ")[0]}`;
+}
+
+/** A moment in the browser's zone: 2026-11-15 22:05. */
+export function dateTime(at: number): string {
+  const d = new Date(at * 1000);
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
+/** A moment in UTC, to the second, as the log has it: 2026-11-15 22:05:09. */
+export function utcTime(at: number): string {
+  return new Date(at * 1000).toISOString().slice(0, 19).replace("T", " ");
+}
+
+/** A UTC day: 2026-11-15. */
+export function utcDay(at: number): string {
+  return new Date(at * 1000).toISOString().slice(0, 10);
+}
+
+/** A UTC minute: 22:05. */
+export function utcClock(at: number): string {
+  return new Date(at * 1000).toISOString().slice(11, 16);
+}
+
+/** A bucket on an axis, short: 14:00, 11-15, 2026-11. */
+export function bucketTick(at: number, step: Step): string {
+  const iso = new Date(at * 1000).toISOString();
+  if (step === "hour") return iso.slice(11, 16);
+  if (step === "day") return iso.slice(5, 10);
+  return iso.slice(0, 7);
+}
+
+/** A bucket in full, for its readout and its table row: 2026-11-15 14:00, Sun 2026-11-15, 2026-11. */
+export function bucketName(at: number, step: Step): string {
+  const d = new Date(at * 1000);
+  const iso = d.toISOString();
+  if (step === "hour") return `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
+  if (step === "day") {
+    const weekday = d.toLocaleDateString("en-US", {
+      weekday: "short",
+      timeZone: "UTC",
+    });
+    return `${weekday} ${iso.slice(0, 10)}`;
+  }
+  return iso.slice(0, 7);
+}
+
+let regions: Intl.DisplayNames | undefined;
+
+/** A country's name from its ISO code, in the reader's words; "unknown" and "" are Unknown. */
+export function country(code: string): string {
+  if (!code || code === "unknown") return "Unknown";
+  try {
+    regions ??= new Intl.DisplayNames(undefined, { type: "region" });
+    return regions.of(code.toUpperCase()) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+/**
+ * A visitor by the last part of their UUID, which is the part that tells two apart at a glance:
+ * …2b1c4d5e6f70. The whole id goes in a title beside it.
+ */
+export function visitorShort(id: string): string {
+  const last = id.split("-").at(-1) ?? id;
+  return last === id ? id : `…${last}`;
+}
+
+/** Whether a link can be opened: one made absolute when it arrived. */
+export function openable(link: string | undefined): link is string {
+  return !!link && /^https?:\/\//i.test(link);
+}
+
+/** Whether a visitor filter names one visitor, by their whole id, rather than a part of ids. */
+export function wholeVisitor(id: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    id,
+  );
+}
