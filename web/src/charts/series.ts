@@ -1,4 +1,5 @@
 import type { EventType, Stats, Step } from "@app/api/types";
+import type { Zone } from "@app/zone";
 
 /** One line of the chart: visitors, or an event type's events, a value for each bucket. */
 export type Series = {
@@ -20,6 +21,15 @@ export function colorOf(n: number): string {
   return Number.isInteger(n) && n >= 1 && n <= paletteSize
     ? `var(--color-series-${n})`
     : "var(--color-faint)";
+}
+
+/**
+ * The zone a chart by step is labelled in: an hour is the same stretch of time in any zone, so the
+ * hours are the reader's; a day is not, and the server counts days and months by UTC's midnight,
+ * so they stay UTC's.
+ */
+export function chartZone(step: Step, zone: Zone): Zone {
+  return step === "hour" ? zone : "utc";
 }
 
 /** Where the bucket after one starts: an hour, a day, or a calendar month on, in UTC. */

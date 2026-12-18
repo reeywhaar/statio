@@ -15,7 +15,7 @@ const options: { value: Zone; label: string; title: () => string }[] = [
     value: "local",
     label: "Local",
     title: () =>
-      `Times in this browser's zone, ${browserZone()}. Charts stay in UTC`,
+      `Times in this browser's zone, ${browserZone()}. Days stay UTC's`,
   },
 ];
 
@@ -23,7 +23,7 @@ const options: { value: Zone; label: string; title: () => string }[] = [
  * The zone the dashboard's times are shown in, UTC or this browser's own, beside the color scheme:
  * two words side by side, or on a phone the one now, which moves to the other when pressed. It
  * changes at once and is kept with the user, so that it follows them to another browser; one the
- * server refuses is taken back. The charts stay UTC's either way.
+ * server refuses is taken back. The charts' days and months stay UTC's either way.
  */
 export function ZoneSwitch() {
   const zone = useZone();

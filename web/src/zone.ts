@@ -1,8 +1,9 @@
 /**
- * The zone the dashboard's times are shown in: UTC, or the browser's own. Only the labels change;
- * the charts' hours, days and months stay UTC's, the same for everybody. The user's choice is kept
- * on the server, so it follows them to another browser, and in this one too, so that a page opens
- * in it before the server has said.
+ * The zone the dashboard's times are shown in: UTC, or the browser's own. Only the labels change:
+ * the hours of the 24 hours' chart and Live's minutes are the zone's, while days and months stay
+ * UTC's, as the server counts them, the same for everybody. The user's choice is kept on the
+ * server, so it follows them to another browser, and in this one too, so that a page opens in it
+ * before the server has said.
  */
 
 import { useSyncExternalStore } from "react";

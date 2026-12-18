@@ -12,6 +12,7 @@ import type { Step } from "@app/api/types";
 import { labelled, ticks } from "@app/charts/scale";
 import { visitorsId, type Series } from "@app/charts/series";
 import { bucketName, bucketTick, count, full } from "@app/format";
+import { zoneName, type Zone } from "@app/zone";
 
 /**
  * Lines over the period's buckets, one for each series given, on one axis of counts from zero,
@@ -25,6 +26,7 @@ export function LineChart({
   label,
   times,
   step,
+  zone,
   series,
   bars = false,
   height = 200,
@@ -32,6 +34,8 @@ export function LineChart({
   label: string;
   times: number[];
   step: Step;
+  /** The zone the buckets are labelled in. */
+  zone: Zone;
   series: Series[];
   bars?: boolean;
   height?: number;
@@ -168,7 +172,7 @@ export function LineChart({
               textAnchor="middle"
               className="fill-faint text-[11px] tabular-nums"
             >
-              {bucketTick(t, step)}
+              {bucketTick(t, step, zone)}
             </text>
           ) : null,
         )}
@@ -303,8 +307,8 @@ export function LineChart({
           style={{ left: tipLeft, bottom: height - top + 4, width: tipW }}
         >
           <div className="mb-1 text-muted tabular-nums">
-            {bucketName(times[picked]!, step)}
-            {step === "month" ? "" : " UTC"}
+            {bucketName(times[picked]!, step, zone)}
+            {step === "month" ? "" : ` ${zoneName(zone, times[picked])}`}
           </div>
           <ul className="flex flex-col gap-0.5">
             {readout.map(({ s, v }) => (
@@ -323,7 +327,7 @@ export function LineChart({
       ) : null}
       <p className="sr-only" aria-live="polite">
         {picked !== null
-          ? `${bucketName(times[picked]!, step)}: ${readout.map(({ s, v }) => `${s.name} ${full(v)}`).join(", ")}`
+          ? `${bucketName(times[picked]!, step, zone)}: ${readout.map(({ s, v }) => `${s.name} ${full(v)}`).join(", ")}`
           : ""}
       </p>
     </div>

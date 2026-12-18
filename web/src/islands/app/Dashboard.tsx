@@ -11,7 +11,7 @@ import { qk } from "@app/api/keys";
 import type { EventType, FilterKey, Filters, Period } from "@app/api/types";
 import { LineChart } from "@app/charts/LineChart";
 import { SeriesTable } from "@app/charts/SeriesTable";
-import { buildSeries, visitorsId } from "@app/charts/series";
+import { buildSeries, chartZone, visitorsId } from "@app/charts/series";
 import { StatTile } from "@app/charts/StatTile";
 import { Button } from "@app/components/Button";
 import { DummyRows } from "@app/components/Dummy";
@@ -37,6 +37,7 @@ import {
   type View,
 } from "@app/islands/app/route";
 import { VisitorCard } from "@app/islands/app/VisitorCard";
+import { useZone, zoneName } from "@app/zone";
 
 // On a phone the periods go by their short names, so all six fit across it.
 export const periodOptions: { value: Period; label: string; short: string }[] =
@@ -52,8 +53,8 @@ export const periodOptions: { value: Period; label: string; short: string }[] =
 /**
  * A project's page: what its events say over a period, under the filters, both in the address.
  * Tiles and lines for visitors and each type, the lists, a visitor's card or a name's link when
- * one is the filter, and the log. The chart's hours, days and months are UTC, the same for
- * everybody; every other time is in the zone the user reads the times in.
+ * one is the filter, and the log. The chart's days and months are UTC's, the same for everybody;
+ * its hours and every other time are in the zone the user reads the times in.
  */
 export function Dashboard({
   project: id,
@@ -200,6 +201,7 @@ function Overview({
     placeholderData: keepPreviousData,
   });
   const [mode, setMode] = useState<"lines" | "bars" | "table">("lines");
+  const reader = useZone();
 
   if (stats.isError) {
     return (
@@ -215,6 +217,7 @@ function Overview({
   const tiled = typesIn(view, types);
   const { times, series } = buildSeries(data, tiled);
   const drawn = series.filter((s) => !hidden.has(s.id));
+  const zone = chartZone(data.step, reader);
 
   return (
     <section
@@ -262,7 +265,7 @@ function Overview({
       <div className="flex flex-col gap-2 rounded-lg border border-line bg-bg px-(--h-padding) py-3">
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs text-muted">
-            By {data.step}, UTC
+            By {data.step}, {zoneName(zone)}
             {drawn.length ? "" : ". Press a tile to show its line."}
           </p>
           <Segmented
@@ -281,6 +284,7 @@ function Overview({
             label="Visitors and events"
             times={times}
             step={data.step}
+            zone={zone}
             series={drawn}
             bars={mode === "bars"}
           />
@@ -289,6 +293,7 @@ function Overview({
             label="Visitors and events"
             times={times}
             step={data.step}
+            zone={zone}
             series={drawn}
           />
         )}

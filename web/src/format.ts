@@ -1,8 +1,9 @@
 /**
  * Times, counts and names as a person reads them. Times arrive as Unix seconds. Dates are written
- * as ISO 8601 writes them whatever the locale. The dashboard's charts are UTC's, the same day for
- * everybody who looks; its other times are in the zone its reader chose, UTC or their browser's
- * own; and everything else is in the browser's own zone.
+ * as ISO 8601 writes them whatever the locale. The dashboard's days and months are UTC's, the
+ * same day for everybody who looks; its other times, its hours and Live's minutes among them, are
+ * in the zone its reader chose, UTC or their browser's own; and everything else is in the
+ * browser's own zone.
  */
 
 import type { Step } from "@app/api/types";
@@ -102,38 +103,36 @@ export function dayIn(at: number, zone: Zone): string {
   return `${f.y}-${two(f.mo)}-${two(f.d)}`;
 }
 
+/** A minute in a zone: 22:05. */
+export function clockIn(at: number, zone: Zone): string {
+  const f = fields(at, zone);
+  return `${two(f.h)}:${two(f.mi)}`;
+}
+
 /** A moment in a zone, to the second, as the log has it: 2026-11-15 22:05:09. */
 export function timeIn(at: number, zone: Zone): string {
+  return `${dayIn(at, zone)} ${clockIn(at, zone)}:${two(fields(at, zone).s)}`;
+}
+
+/** A bucket on an axis, short: 14:00, 11-15, 2026-11. */
+export function bucketTick(at: number, step: Step, zone: Zone): string {
   const f = fields(at, zone);
-  return `${dayIn(at, zone)} ${two(f.h)}:${two(f.mi)}:${two(f.s)}`;
-}
-
-/** A UTC minute, as the charts have it: 22:05. */
-export function utcClock(at: number): string {
-  return new Date(at * 1000).toISOString().slice(11, 16);
-}
-
-/** A bucket on an axis, short: 14:00, 11-15, 2026-11. The chart's buckets are UTC's. */
-export function bucketTick(at: number, step: Step): string {
-  const iso = new Date(at * 1000).toISOString();
-  if (step === "hour") return iso.slice(11, 16);
-  if (step === "day") return iso.slice(5, 10);
-  return iso.slice(0, 7);
+  if (step === "hour") return clockIn(at, zone);
+  if (step === "day") return `${two(f.mo)}-${two(f.d)}`;
+  return `${f.y}-${two(f.mo)}`;
 }
 
 /** A bucket in full, for its readout and its table row: 2026-11-15 14:00, Sun 2026-11-15, 2026-11. */
-export function bucketName(at: number, step: Step): string {
-  const d = new Date(at * 1000);
-  const iso = d.toISOString();
-  if (step === "hour") return `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
+export function bucketName(at: number, step: Step, zone: Zone): string {
+  if (step === "hour") return `${dayIn(at, zone)} ${clockIn(at, zone)}`;
   if (step === "day") {
-    const weekday = d.toLocaleDateString("en-US", {
+    const weekday = new Date(at * 1000).toLocaleDateString("en-US", {
       weekday: "short",
-      timeZone: "UTC",
+      timeZone: zone === "utc" ? "UTC" : undefined,
     });
-    return `${weekday} ${iso.slice(0, 10)}`;
+    return `${weekday} ${dayIn(at, zone)}`;
   }
-  return iso.slice(0, 7);
+  return bucketTick(at, step, zone);
 }
 
 let regions: Intl.DisplayNames | undefined;

@@ -4,6 +4,7 @@ import type { EventType, Stats } from "@app/api/types";
 import {
   bucketStarts,
   buildSeries,
+  chartZone,
   colorOf,
   firstFree,
   visitorsId,
@@ -81,6 +82,15 @@ describe("the chart's lines", () => {
       types,
     );
     expect(series.map((s) => s.id)).not.toContain("gone");
+  });
+});
+
+describe("a chart's zone", () => {
+  it("is the reader's by the hour, and UTC's by the day and month, as the server counts them", () => {
+    expect(chartZone("hour", "local")).toBe("local");
+    expect(chartZone("day", "local")).toBe("utc");
+    expect(chartZone("month", "local")).toBe("utc");
+    expect(chartZone("hour", "utc")).toBe("utc");
   });
 });
 

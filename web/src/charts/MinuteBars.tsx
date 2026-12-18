@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 
 import { useWidth } from "@app/charts/LineChart";
 import { ticks } from "@app/charts/scale";
-import { counted, utcClock } from "@app/format";
+import { clockIn, counted } from "@app/format";
+import { useZone, zoneName } from "@app/zone";
 
 /**
  * The events of each of the last thirty minutes, a column each, the latest at the right. The
@@ -18,6 +19,8 @@ export function MinuteBars({
   const box = useRef<HTMLDivElement>(null);
   const width = useWidth(box);
   const [at, setAt] = useState<number | null>(null);
+  // A minute is the same in any zone: they are the reader's.
+  const zone = useZone();
   const n = minutes.length;
   const yTicks = ticks(0, Math.max(0, ...minutes.map((m) => m.events)), 2);
   const hi = yTicks[yTicks.length - 1] || 1;
@@ -64,7 +67,7 @@ export function MinuteBars({
         {n > 0 ? (
           <>
             <text x={0} y={height - 4} className="fill-faint text-[11px]">
-              {utcClock(minutes[0]!.at)}
+              {clockIn(minutes[0]!.at, zone)}
             </text>
             <text
               x={width}
@@ -72,7 +75,7 @@ export function MinuteBars({
               textAnchor="end"
               className="fill-faint text-[11px]"
             >
-              {utcClock(minutes[n - 1]!.at)} UTC
+              {clockIn(minutes[n - 1]!.at, zone)} {zoneName(zone)}
             </text>
           </>
         ) : null}
@@ -96,7 +99,8 @@ export function MinuteBars({
       </svg>
       {picked ? (
         <div className="pointer-events-none absolute top-0 right-0 rounded-md border border-line bg-bg px-2 py-1 text-xs shadow-sm tabular-nums">
-          {utcClock(picked.at)} UTC: {counted(picked.events, "event", "events")}
+          {clockIn(picked.at, zone)} {zoneName(zone)}:{" "}
+          {counted(picked.events, "event", "events")}
         </div>
       ) : null}
     </div>

@@ -6,6 +6,7 @@ import {
   count,
   counted,
   country,
+  clockIn,
   dayIn,
   openable,
   timeIn,
@@ -35,12 +36,12 @@ describe("the dashboard's times in UTC", () => {
     expect(zoneName("utc")).toBe("UTC");
   });
 
-  it("name a chart's bucket, UTC's whatever the zone, short on an axis and in full in its readout", () => {
-    expect(bucketTick(at, "hour")).toBe("14:00");
-    expect(bucketTick(at, "day")).toBe("12-13");
-    expect(bucketTick(at, "month")).toBe("2026-12");
-    expect(bucketName(at, "hour")).toBe("2026-12-13 14:00");
-    expect(bucketName(at, "day")).toBe("Sun 2026-12-13");
+  it("name a chart's bucket short on an axis and in full in its readout", () => {
+    expect(bucketTick(at, "hour", "utc")).toBe("14:00");
+    expect(bucketTick(at, "day", "utc")).toBe("12-13");
+    expect(bucketTick(at, "month", "utc")).toBe("2026-12");
+    expect(bucketName(at, "hour", "utc")).toBe("2026-12-13 14:00");
+    expect(bucketName(at, "day", "utc")).toBe("Sun 2026-12-13");
   });
 });
 
@@ -61,6 +62,12 @@ describe("the dashboard's times in the browser's zone", () => {
     const late = Date.UTC(2026, 11, 13, 3) / 1000;
     expect(dayIn(late, "utc")).toBe("2026-12-13");
     expect(dayIn(late, "local")).toBe("2026-12-12");
+  });
+
+  it("name an hour's bucket and a minute there", () => {
+    expect(bucketTick(at, "hour", "local")).toBe("09:00");
+    expect(bucketName(at, "hour", "local")).toBe("2026-12-13 09:00");
+    expect(clockIn(at, "local")).toBe("09:00");
   });
 });
 

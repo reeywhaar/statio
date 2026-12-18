@@ -22,9 +22,11 @@ link sent to oneself all show the same thing. The default period, 30 days, and t
 Hours, days and months are UTC: the same day for everybody who looks, and an event never moves
 from one day to another. All time reaches back as far as the project keeps events.
 
-The switch in the bar across the top shows the page's other times, the log's, a visitor's, Live's,
-in UTC or in the reader's own zone. It is kept with the user, so it follows them to another
-browser. The charts, the dashboard's and Live's, stay UTC's either way.
+The switch in the bar across the top shows the page's times in UTC or in the reader's own zone:
+the log's, a visitor's, the hours of the last 24 hours' chart and Live's minutes. It is kept with
+the user, so it follows them to another browser. Days and months stay UTC's either way, since a
+day is counted from UTC's midnight; an hour or a minute is the same stretch of time in any zone,
+so only its label changes.
 
 ## What is counted
 
