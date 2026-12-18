@@ -172,10 +172,14 @@ and too many tries are `401`, `404` and `429 rate_limited`.
 `POST /api/auth/login` `{name, password}` — `204`, and the cookie `statio_session`: `HttpOnly`,
 `SameSite=Lax`, `Secure` over https. Names are matched without regard to case.
 `POST /api/auth/logout` — `204`; this session ends.
-`GET /api/auth/me` — `{version, user: {id, name, admin}, geoip}`: `geoip` is `dbip`, `file` or
-`off`, for the attribution DB-IP's file asks for.
+`GET /api/auth/me` — `{version, user: {id, name, admin, zone}, geoip}`: `geoip` is `dbip`,
+`file` or `off`, for the attribution DB-IP's file asks for.
 `PUT /api/auth/password` `{current, password}` — `204`. Every other session of the user's ends;
 a wrong `current` is `400`. A password is 8 to 72 bytes.
+
+`PUT /api/auth/zone` `{zone}` — `{user}`. The zone the user reads the dashboard's times in, kept
+with them so it follows them to another browser: `utc`, the default, or `local`, their browser's
+own. Only the page uses it; every answer is the same either way.
 
 `GET /api/auth/sessions` — `{sessions: [{id, current, ip, device, userAgent, created, lastSeen,
 expires}]}`, the user's own, the one used last first. `ip` and `userAgent` are where it was last

@@ -5,15 +5,22 @@ import { Dashboard } from "@app/islands/app/Dashboard";
 import { Header } from "@app/islands/app/Header";
 import { Link } from "@app/islands/app/Link";
 import { LivePage } from "@app/islands/app/Live";
+import { useMe } from "@app/islands/app/me";
 import { useProject } from "@app/islands/app/ProjectNav";
 import { ProjectSettings } from "@app/islands/app/ProjectSettings";
 import { Projects } from "@app/islands/app/Projects";
 import { paths, useRoute, type Route } from "@app/islands/app/route";
 import { Settings } from "@app/islands/app/Settings";
 import { Users } from "@app/islands/app/Users";
+import { setZone } from "@app/zone";
 
 export function App() {
   const route = useRoute();
+  // The zone the user keeps, over what this browser remembered of it.
+  const saved = useMe().data?.user.zone;
+  useEffect(() => {
+    if (saved) setZone(saved);
+  }, [saved]);
   return (
     <div className="flex min-h-dvh flex-col">
       {"project" in route ? (

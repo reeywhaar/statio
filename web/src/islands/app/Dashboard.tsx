@@ -17,7 +17,8 @@ import { Button } from "@app/components/Button";
 import { DummyRows } from "@app/components/Dummy";
 import { ExternalIcon } from "@app/components/icons/Icon";
 import { Segmented } from "@app/components/Segmented";
-import { counted, full, openable, utcTime, wholeVisitor } from "@app/format";
+import { Time } from "@app/components/Time";
+import { counted, full, openable, wholeVisitor } from "@app/format";
 import { FilterSearch } from "@app/islands/app/FilterSearch";
 import { RefreshButton } from "@app/islands/app/RefreshButton";
 import { Lists } from "@app/islands/app/Lists";
@@ -51,7 +52,8 @@ export const periodOptions: { value: Period; label: string; short: string }[] =
 /**
  * A project's page: what its events say over a period, under the filters, both in the address.
  * Tiles and lines for visitors and each type, the lists, a visitor's card or a name's link when
- * one is the filter, and the log. Every time on it is UTC.
+ * one is the filter, and the log. The chart's hours, days and months are UTC, the same for
+ * everybody; every other time is in the zone the user reads the times in.
  */
 export function Dashboard({
   project: id,
@@ -352,8 +354,8 @@ function Log({
         <h2 className="text-sm font-semibold tracking-wide uppercase">Log</h2>
         {data && data.events.length ? (
           <span className="order-last w-full text-xs text-muted tabular-nums sm:order-none sm:w-auto">
-            {utcTime(data.events[data.events.length - 1]!.at)} –{" "}
-            {utcTime(data.events[0]!.at)} UTC
+            <Time at={data.events[data.events.length - 1]!.at} /> –{" "}
+            <Time at={data.events[0]!.at} withZone />
           </span>
         ) : null}
         <div className="ml-auto flex items-center gap-2">{pager}</div>

@@ -22,6 +22,10 @@ link sent to oneself all show the same thing. The default period, 30 days, and t
 Hours, days and months are UTC: the same day for everybody who looks, and an event never moves
 from one day to another. All time reaches back as far as the project keeps events.
 
+The switch in the bar across the top shows the page's other times, the log's, a visitor's, Live's,
+in UTC or in the reader's own zone. It is kept with the user, so it follows them to another
+browser. The charts, the dashboard's and Live's, stay UTC's either way.
+
 ## What is counted
 
 - **Visitors**: distinct visitors with an event in the period, under the filters.

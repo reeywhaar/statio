@@ -5,6 +5,8 @@
  * for what may be known later, as a network, and for the log's ends.
  */
 
+import type { Zone } from "@app/zone";
+
 /** A refusal, whatever the route: the code is the contract, the message is for a person. */
 export type Refusal = { ok: false; code: string; message: string };
 
@@ -13,7 +15,16 @@ export type Refusal = { ok: false; code: string; message: string };
 /** Where countries come from: DB-IP's file, which asks to be credited, another file, or none. */
 export type GeoIP = "dbip" | "file" | "off";
 
-export type User = { id: string; name: string; admin: boolean };
+export type User = {
+  id: string;
+  name: string;
+  admin: boolean;
+  /** The zone they read the dashboard's times in: UTC, or their browser's own. */
+  zone: Zone;
+};
+
+/** PUT /api/auth/zone */
+export type ZoneBody = { zone: Zone };
 
 /** GET /api/auth/me */
 export type Me = { version: string; user: User; geoip: GeoIP };

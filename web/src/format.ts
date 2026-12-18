@@ -1,10 +1,12 @@
 /**
  * Times, counts and names as a person reads them. Times arrive as Unix seconds. Dates are written
- * as ISO 8601 writes them whatever the locale; the dashboard's are UTC, the same day for everybody
- * who looks, and everything else is in the browser's own zone.
+ * as ISO 8601 writes them whatever the locale. The dashboard's charts are UTC's, the same day for
+ * everybody who looks; its other times are in the zone its reader chose, UTC or their browser's
+ * own; and everything else is in the browser's own zone.
  */
 
 import type { Step } from "@app/api/types";
+import type { Zone } from "@app/zone";
 
 export const two = (n: number) => String(n).padStart(2, "0");
 
@@ -72,22 +74,46 @@ export function dateTime(at: number): string {
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
-/** A moment in UTC, to the second, as the log has it: 2026-11-15 22:05:09. */
-export function utcTime(at: number): string {
-  return new Date(at * 1000).toISOString().slice(0, 19).replace("T", " ");
+/** A moment's year, month, day, hour, minute and second in a zone. */
+function fields(at: number, zone: Zone) {
+  const d = new Date(at * 1000);
+  return zone === "utc"
+    ? {
+        y: d.getUTCFullYear(),
+        mo: d.getUTCMonth() + 1,
+        d: d.getUTCDate(),
+        h: d.getUTCHours(),
+        mi: d.getUTCMinutes(),
+        s: d.getUTCSeconds(),
+      }
+    : {
+        y: d.getFullYear(),
+        mo: d.getMonth() + 1,
+        d: d.getDate(),
+        h: d.getHours(),
+        mi: d.getMinutes(),
+        s: d.getSeconds(),
+      };
 }
 
-/** A UTC day: 2026-11-15. */
-export function utcDay(at: number): string {
-  return new Date(at * 1000).toISOString().slice(0, 10);
+/** A day in a zone: 2026-11-15. */
+export function dayIn(at: number, zone: Zone): string {
+  const f = fields(at, zone);
+  return `${f.y}-${two(f.mo)}-${two(f.d)}`;
 }
 
-/** A UTC minute: 22:05. */
+/** A moment in a zone, to the second, as the log has it: 2026-11-15 22:05:09. */
+export function timeIn(at: number, zone: Zone): string {
+  const f = fields(at, zone);
+  return `${dayIn(at, zone)} ${two(f.h)}:${two(f.mi)}:${two(f.s)}`;
+}
+
+/** A UTC minute, as the charts have it: 22:05. */
 export function utcClock(at: number): string {
   return new Date(at * 1000).toISOString().slice(11, 16);
 }
 
-/** A bucket on an axis, short: 14:00, 11-15, 2026-11. */
+/** A bucket on an axis, short: 14:00, 11-15, 2026-11. The chart's buckets are UTC's. */
 export function bucketTick(at: number, step: Step): string {
   const iso = new Date(at * 1000).toISOString();
   if (step === "hour") return iso.slice(11, 16);

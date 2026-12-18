@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
   bucketName,
@@ -6,10 +6,12 @@ import {
   count,
   counted,
   country,
+  dayIn,
   openable,
-  utcTime,
+  timeIn,
   visitorShort,
 } from "@app/format";
+import { zoneName } from "@app/zone";
 
 // 2026-12-13 14:00 UTC, a Sunday.
 const at = Date.UTC(2026, 11, 13, 14) / 1000;
@@ -26,18 +28,39 @@ describe("numbers", () => {
   });
 });
 
-// Whatever zone the test runs in: the dashboard's times are UTC.
-describe("the dashboard's times", () => {
+// Whatever zone the test runs in: read in UTC, the dashboard's times are UTC's.
+describe("the dashboard's times in UTC", () => {
   it("are UTC, to the second in the log", () => {
-    expect(utcTime(at + 9)).toBe("2026-12-13 14:00:09");
+    expect(timeIn(at + 9, "utc")).toBe("2026-12-13 14:00:09");
+    expect(zoneName("utc")).toBe("UTC");
   });
 
-  it("name a bucket short on an axis and in full in its readout", () => {
+  it("name a chart's bucket, UTC's whatever the zone, short on an axis and in full in its readout", () => {
     expect(bucketTick(at, "hour")).toBe("14:00");
     expect(bucketTick(at, "day")).toBe("12-13");
     expect(bucketTick(at, "month")).toBe("2026-12");
     expect(bucketName(at, "hour")).toBe("2026-12-13 14:00");
     expect(bucketName(at, "day")).toBe("Sun 2026-12-13");
+  });
+});
+
+describe("the dashboard's times in the browser's zone", () => {
+  const was = process.env.TZ;
+  beforeAll(() => {
+    process.env.TZ = "America/New_York";
+  });
+  afterAll(() => {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  });
+
+  it("are the zone's, and so is the day a moment falls on", () => {
+    expect(timeIn(at + 9, "local")).toBe("2026-12-13 09:00:09");
+    expect(zoneName("local", at)).toBe("EST");
+    // The 13th at 03:00 UTC is the 12th at 22:00 in New York.
+    const late = Date.UTC(2026, 11, 13, 3) / 1000;
+    expect(dayIn(late, "utc")).toBe("2026-12-13");
+    expect(dayIn(late, "local")).toBe("2026-12-12");
   });
 });
 

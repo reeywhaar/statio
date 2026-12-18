@@ -4,10 +4,12 @@ import type { EventType, FilterKey, LogEvent } from "@app/api/types";
 import { Key } from "@app/charts/LineChart";
 import { colorOf } from "@app/charts/series";
 import { ExternalIcon } from "@app/components/icons/Icon";
-import { country, openable, utcDay, utcTime } from "@app/format";
+import { Time } from "@app/components/Time";
+import { country, dayIn, openable } from "@app/format";
 import { deviceName, orUnknown } from "@app/islands/app/Filters";
 import { Link } from "@app/islands/app/Link";
 import { VisitorId } from "@app/islands/app/VisitorId";
+import { useZone } from "@app/zone";
 
 /** A link opened in another tab, from wherever a name has one. */
 export function OpenLink({ link, name }: { link: string; name: string }) {
@@ -34,11 +36,11 @@ export function BotMark() {
 
 /**
  * Events, newest first, as the log and Live show them: a row each, under a heading for its day.
- * A row's first line is what happened, the type and the name with its link, with when, in UTC,
- * at its right. Under it, in one block that scrolls sideways as a whole, the tag and who it was:
- * the visitor with their badges, their address with its country and who holds it, the browser,
- * and the user agent as it came. A type, a name, a tag, a visitor or an address pressed narrows the
- * page to it.
+ * A row's first line is what happened, the type and the name with its link, with when at its
+ * right, in the zone read in. Under it, in one block that scrolls sideways as a whole, the tag and
+ * who it was: the visitor with their badges, their address with its country and who holds it, the
+ * browser, and the user agent as it came. A type, a name, a tag, a visitor or an address pressed
+ * narrows the page to it.
  */
 export function EventList({
   label,
@@ -53,11 +55,12 @@ export function EventList({
   to: (key: FilterKey, value: string) => string;
 }) {
   const typeOf = new Map(types.map((t) => [t.slug, t]));
-  // Runs of the same UTC day, in the order given.
-  const days: { day: string; events: LogEvent[] }[] = [];
+  // Runs of the same day in the zone the times are read in, in the order given.
+  const zone = useZone();
+  const days: { day: string; at: number; events: LogEvent[] }[] = [];
   for (const e of events) {
-    const day = utcDay(e.at);
-    if (days.at(-1)?.day !== day) days.push({ day, events: [] });
+    const day = dayIn(e.at, zone);
+    if (days.at(-1)?.day !== day) days.push({ day, at: e.at, events: [] });
     days.at(-1)!.events.push(e);
   }
   return (
@@ -66,10 +69,10 @@ export function EventList({
       aria-label={label}
       className="overflow-hidden rounded-lg border border-line bg-bg"
     >
-      {days.map(({ day, events: those }) => (
+      {days.map(({ day, at, events: those }) => (
         <section key={day} aria-label={day}>
           <h3 className="border-b border-line bg-page px-1.5 py-1 text-xs text-muted tabular-nums sm:px-3">
-            {day} <span className="text-faint">UTC</span>
+            <Time at={at} format="day" withZone />
           </h3>
           <ul className="divide-y divide-line">
             {those.map((e) => (
@@ -147,13 +150,11 @@ function EventRow({
             </span>
           ) : null}
         </p>
-        <time
-          dateTime={new Date(e.at * 1000).toISOString()}
+        <Time
+          at={e.at}
+          format="time"
           className="shrink-0 text-xs text-muted tabular-nums"
-          title={`${utcTime(e.at)} UTC`}
-        >
-          {utcTime(e.at).slice(11)}
-        </time>
+        />
       </div>
       {/* Who it was and the user agent, in one block the row's width that scrolls sideways as
           a whole where it is wider than the row: on a phone, a swipe. */}

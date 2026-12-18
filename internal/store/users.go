@@ -103,6 +103,31 @@ type User struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
 	Admin bool   `json:"admin"`
+	// Zone is the zone they read the dashboard's times in: ZoneUTC or ZoneLocal.
+	Zone string `json:"zone"`
+}
+
+// The zones a user reads the dashboard's times in: UTC, or their browser's own, which only the
+// browser knows. It is the times that change; the dashboard's hours, days and months are UTC's.
+const (
+	ZoneUTC   = "utc"
+	ZoneLocal = "local"
+)
+
+// SetZone is the zone the user reads the dashboard's times in, from now on and on every device.
+func (s *Store) SetZone(ctx context.Context, id, zone string) (User, error) {
+	if zone != ZoneUTC && zone != ZoneLocal {
+		return User{}, Invalid("A zone is %s or %s.", ZoneUTC, ZoneLocal)
+	}
+	res, err := s.writer.ExecContext(ctx, `UPDATE users SET zone = ? WHERE id = ?`, zone, id)
+	if err != nil {
+		return User{}, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return User{}, NotFound("There is no such user.")
+	}
+	s.changed()
+	return s.User(ctx, id)
 }
 
 // queryer is a pool or a transaction: what reads inside a write see the write.
@@ -129,7 +154,7 @@ func (s *Store) CanSignIn(ctx context.Context) (bool, error) {
 // User is the user with this id.
 func (s *Store) User(ctx context.Context, id string) (User, error) {
 	var u User
-	err := s.reader.QueryRowContext(ctx, `SELECT id, name, admin FROM users WHERE id = ?`, id).Scan(&u.ID, &u.Name, &u.Admin)
+	err := s.reader.QueryRowContext(ctx, `SELECT id, name, admin, zone FROM users WHERE id = ?`, id).Scan(&u.ID, &u.Name, &u.Admin, &u.Zone)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, NotFound("There is no such user.")
 	}
@@ -160,7 +185,7 @@ func (s *Store) EnsureUser(ctx context.Context, name, password string, admin boo
 		return User{}, err
 	}
 	var u User
-	err = s.reader.QueryRowContext(ctx, `SELECT id, name, admin FROM users WHERE name = ?`, name).Scan(&u.ID, &u.Name, &u.Admin)
+	err = s.reader.QueryRowContext(ctx, `SELECT id, name, admin, zone FROM users WHERE name = ?`, name).Scan(&u.ID, &u.Name, &u.Admin, &u.Zone)
 	if err == nil {
 		return u, nil
 	}
@@ -171,7 +196,7 @@ func (s *Store) EnsureUser(ctx context.Context, name, password string, admin boo
 	if err != nil {
 		return User{}, err
 	}
-	u = User{ID: NewID("u_"), Name: name, Admin: admin}
+	u = User{ID: NewID("u_"), Name: name, Admin: admin, Zone: ZoneUTC}
 	if _, err := s.writer.ExecContext(ctx, `INSERT INTO users (id, name, password_hash, admin, created_at) VALUES (?, ?, ?, ?, ?)`,
 		u.ID, u.Name, hash, u.Admin, unix(s.Now())); err != nil {
 		return User{}, err
@@ -188,7 +213,7 @@ func (s *Store) Authenticate(ctx context.Context, name, password string) (User, 
 		hash string
 	)
 	if name, err := UserName(name); err == nil {
-		err := s.reader.QueryRowContext(ctx, `SELECT id, name, admin, password_hash FROM users WHERE name = ?`, name).Scan(&u.ID, &u.Name, &u.Admin, &hash)
+		err := s.reader.QueryRowContext(ctx, `SELECT id, name, admin, zone, password_hash FROM users WHERE name = ?`, name).Scan(&u.ID, &u.Name, &u.Admin, &u.Zone, &hash)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return User{}, err
 		}
@@ -342,7 +367,7 @@ func (s *Store) UseLink(ctx context.Context, token, name, password string) (User
 		if _, err := tx.ExecContext(ctx, `DELETE FROM password_links WHERE id = ?`, l.id); err != nil {
 			return err
 		}
-		return tx.QueryRowContext(ctx, `SELECT id, name, admin FROM users WHERE id = ?`, id).Scan(&out.ID, &out.Name, &out.Admin)
+		return tx.QueryRowContext(ctx, `SELECT id, name, admin, zone FROM users WHERE id = ?`, id).Scan(&out.ID, &out.Name, &out.Admin, &out.Zone)
 	})
 	if err == nil {
 		s.changed()
@@ -691,9 +716,9 @@ func (s *Store) Session(ctx context.Context, cookie string, from Client) (User, 
 		lastSeen, ends int64
 	)
 	now := unix(s.Now())
-	err := s.reader.QueryRowContext(ctx, `SELECT s.id, s.ip, s.last_seen_at, s.expires_at, u.id, u.name, u.admin
+	err := s.reader.QueryRowContext(ctx, `SELECT s.id, s.ip, s.last_seen_at, s.expires_at, u.id, u.name, u.admin, u.zone
 		FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.digest = ?`, Digest(cookie)).
-		Scan(&v.ID, &ip, &lastSeen, &ends, &u.ID, &u.Name, &u.Admin)
+		Scan(&v.ID, &ip, &lastSeen, &ends, &u.ID, &u.Name, &u.Admin, &u.Zone)
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && ends <= now) {
 		return User{}, SessionView{}, ErrNoSession
 	}

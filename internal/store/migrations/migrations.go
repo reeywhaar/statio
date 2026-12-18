@@ -22,6 +22,7 @@ var all = []Migration{
 	initialSchema,
 	visitorData,
 	visitorBadges,
+	userZone,
 }
 
 // exec runs a statement block as one migration.

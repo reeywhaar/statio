@@ -3,6 +3,7 @@ import { SchemeSwitch } from "@app/components/SchemeSwitch";
 import { Wordmark } from "@app/components/Wordmark";
 import { AgentAccessMenu } from "@app/islands/app/AgentAccess";
 import { Link } from "@app/islands/app/Link";
+import { ZoneSwitch } from "@app/islands/app/ZoneSwitch";
 import { useMe } from "@app/islands/app/me";
 import { paths, type Route } from "@app/islands/app/route";
 
@@ -19,7 +20,7 @@ const projectPages: Route["page"][] = [
 
 /**
  * The bar across the top: the name, which is the projects; Users, for an admin alone; agent
- * access, the agents let in and a link for another; the color scheme; and Settings.
+ * access, the agents let in and a link for another; the color scheme; the time zone; and Settings.
  */
 export function Header({ route }: { route: Route }) {
   const me = useMe();
@@ -51,6 +52,7 @@ export function Header({ route }: { route: Route }) {
         </nav>
         <AgentAccessMenu />
         <SchemeSwitch />
+        <ZoneSwitch />
         <Link
           href={paths.settings}
           aria-current={route.page === "settings" ? "page" : undefined}

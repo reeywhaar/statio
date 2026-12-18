@@ -82,6 +82,7 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store, spa *SPA, in *in
 	s.mux.Handle("POST /api/auth/logout", s.requireSession(s.logout))
 	s.mux.Handle("GET /api/auth/me", s.requireSession(s.me))
 	s.mux.Handle("PUT /api/auth/password", s.requireSession(s.changePassword))
+	s.mux.Handle("PUT /api/auth/zone", s.requireSession(s.setZone))
 	s.mux.Handle("GET /api/auth/sessions", s.requireSession(s.listSessions))
 	s.mux.Handle("DELETE /api/auth/sessions/{id}", s.requireSession(s.endSession))
 	s.mux.Handle("DELETE /api/auth/sessions", s.requireSession(s.endOtherSessions))

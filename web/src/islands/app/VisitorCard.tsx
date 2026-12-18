@@ -5,7 +5,8 @@ import { qk } from "@app/api/keys";
 import type { Campaign, FilterName } from "@app/api/types";
 import { CopyButton } from "@app/components/CopyButton";
 import { DummyLines } from "@app/components/Dummy";
-import { country, utcTime } from "@app/format";
+import { Time } from "@app/components/Time";
+import { country } from "@app/format";
 import { deviceName, orUnknown } from "@app/islands/app/Filters";
 import { Link } from "@app/islands/app/Link";
 import { BotMark } from "@app/islands/app/EventList";
@@ -57,9 +58,13 @@ export function VisitorCard({
         <>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr_auto_1fr]">
             <dt className="text-muted">First seen</dt>
-            <dd className="tabular-nums">{utcTime(v.firstSeen)} UTC</dd>
+            <dd className="tabular-nums">
+              <Time at={v.firstSeen} withZone />
+            </dd>
             <dt className="text-muted">Last seen</dt>
-            <dd className="tabular-nums">{utcTime(v.lastSeen)} UTC</dd>
+            <dd className="tabular-nums">
+              <Time at={v.lastSeen} withZone />
+            </dd>
             <dt className="text-muted">Came from</dt>
             <dd className="break-all">{v.referrer || "Direct"}</dd>
             <dt className="text-muted">Campaign</dt>
@@ -105,7 +110,7 @@ export function VisitorCard({
                         {deviceName(u.device || "unknown")}
                       </span>
                       <span className="shrink-0 text-xs text-muted tabular-nums">
-                        {utcTime(u.lastSeen)}
+                        <Time at={u.lastSeen} />
                       </span>
                     </div>
                     {/* The whole of it, the row's width, wrapping where it must. */}
@@ -134,7 +139,7 @@ export function VisitorCard({
                         <span>{country(a.country)}</span>
                       </span>
                       <span className="shrink-0 text-xs text-muted tabular-nums">
-                        {utcTime(a.lastSeen)}
+                        <Time at={a.lastSeen} />
                       </span>
                     </div>
                     <p className="text-xs text-muted">

@@ -798,3 +798,18 @@ func TestTheProjectsListCarriesThirtyDaysOfVisitors(t *testing.T) {
 		t.Errorf("daily: %v", daily)
 	}
 }
+
+func TestAUsersZoneIsKeptWithThem(t *testing.T) {
+	h := newHarness(t)
+	a := h.admin()
+	if z := a.do("GET", "/api/auth/me", nil).want(t, 200).str("user", "zone"); z != "utc" {
+		t.Fatalf("a new user's zone is %q", z)
+	}
+	if z := a.do("PUT", "/api/auth/zone", map[string]any{"zone": "local"}).want(t, 200).str("user", "zone"); z != "local" {
+		t.Fatalf("set: %q", z)
+	}
+	if z := a.do("GET", "/api/auth/me", nil).want(t, 200).str("user", "zone"); z != "local" {
+		t.Fatalf("kept: %q", z)
+	}
+	a.do("PUT", "/api/auth/zone", map[string]any{"zone": "Europe/Berlin"}).want(t, 400)
+}

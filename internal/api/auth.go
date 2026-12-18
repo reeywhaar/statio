@@ -287,6 +287,23 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// setZone is the zone the signed-in user reads the dashboard's times in, UTC or their browser's
+// own, kept with them so that it follows them to another browser.
+func (s *Server) setZone(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Zone string `json:"zone"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	u, err := s.store.SetZone(r.Context(), callerOf(r).user.ID, req.Zone)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"user": u})
+}
+
 // changePassword replaces the signed-in user's own password, the current one first: being signed
 // in is not knowing it, and that is what keeps a borrowed browser from becoming a taken account.
 // Every other session of theirs is signed out; this one stays.

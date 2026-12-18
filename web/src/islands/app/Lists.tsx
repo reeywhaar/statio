@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { getProjectsByIdListsByList } from "@app/api/actions";
@@ -14,8 +14,9 @@ import type {
 import { Ranked, type RankedRow } from "@app/charts/Ranked";
 import { Button } from "@app/components/Button";
 import { Dialog } from "@app/components/Dialog";
+import { Time } from "@app/components/Time";
 import { DummyRows } from "@app/components/Dummy";
-import { country, full, openable, utcTime, visitorShort } from "@app/format";
+import { country, full, openable, visitorShort } from "@app/format";
 import { deviceName, orUnknown } from "@app/islands/app/Filters";
 import { typesIn } from "@app/islands/app/route";
 import { BotMark, OpenLink } from "@app/islands/app/EventList";
@@ -303,6 +304,18 @@ function oneHost(view: Ask): boolean {
 }
 
 /** A row as its list shows it, and the filter pressing it adds. */
+/** The parts there are, with a dot between each: seen 2026-11-15 22:05:09 UTC · Germany · Safari. */
+function dotted(parts: ReactNode[]): ReactNode {
+  const there = parts.filter(Boolean);
+  if (!there.length) return undefined;
+  return there.map((part, i) => (
+    <Fragment key={i}>
+      {i ? " · " : null}
+      {part}
+    </Fragment>
+  ));
+}
+
 export function rankedRow(tab: Tab, r: ListRow, view: Ask, to: To): RankedRow {
   const base = { events: r.events, visitors: r.visitors };
   const by = (key: FilterName, said: string) => ({
@@ -406,13 +419,15 @@ export function rankedRow(tab: Tab, r: ListRow, view: Ask, to: To): RankedRow {
           ...(r.badges ?? []).map((b) => `${b.key}: ${b.value}`),
           r.key,
         ].join(" · "),
-        sub: [
-          r.lastSeen ? `seen ${utcTime(r.lastSeen)} UTC` : "",
-          r.country ? country(r.country) : "",
-          r.browser ? orUnknown(r.browser) : "",
-        ]
-          .filter(Boolean)
-          .join(" · "),
+        sub: dotted([
+          r.lastSeen ? (
+            <>
+              seen <Time at={r.lastSeen} withZone />
+            </>
+          ) : null,
+          r.country ? country(r.country) : null,
+          r.browser ? orUnknown(r.browser) : null,
+        ]),
         ...by("visitor", r.badges?.[0]?.value ?? visitorShort(r.key)),
       };
     case "data":

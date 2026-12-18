@@ -154,7 +154,7 @@ beforeEach(() => {
   api.getProjectsByIdEvents.mockResolvedValue(log);
   api.getAuthMe.mockResolvedValue({
     version: "dev",
-    user: { id: "u_1", name: "keeper", admin: true },
+    user: { id: "u_1", name: "keeper", admin: true, zone: "utc" },
     geoip: "dbip",
   });
 });
@@ -339,7 +339,11 @@ describe("the dashboard", () => {
     const logged = await screen.findByRole("region", { name: "Log" });
     // The page runs from its oldest event to its newest; one event here, so both are it.
     expect(
-      within(logged).getByText("2026-12-09 01:00:00 – 2026-12-09 01:00:00 UTC"),
+      within(logged).getByText(
+        (_, el) =>
+          el?.tagName === "SPAN" &&
+          el.textContent === "2026-12-09 01:00:00 – 2026-12-09 01:00:00 UTC",
+      ),
     ).toBeTruthy();
     fireEvent.click(plays);
     await waitFor(() =>

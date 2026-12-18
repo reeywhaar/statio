@@ -147,8 +147,9 @@ reaches a query, so a typo is a `400` rather than an empty answer.
 - `main.go` pins `time.Local = time.UTC`. Every moment stored and logged is UTC.
 - **A moment is Unix seconds in an `INTEGER` column**: when an event arrived, when a session
   lapses. The API speaks Unix seconds.
-- **The dashboard's hours, days and months are UTC, and so is every time it shows**, the log's
-  too, so a day on the chart and the events in the log under it agree.
+- **The dashboard's hours, days and months are UTC.** Every other time it shows, the log's too,
+  is in the zone the user chose, UTC by default or their browser's own: only the page converts
+  them, and the API answers the same either way.
 - Dates are shown as ISO 8601 writes them, `2026-11-14`, whatever the locale.
 
 ## Migrations

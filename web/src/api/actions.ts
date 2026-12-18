@@ -21,6 +21,8 @@ import type {
   Me,
   Older,
   PasswordBody,
+  User,
+  ZoneBody,
   ProjectAnswer,
   ProjectBody,
   ProjectPatch,
@@ -54,6 +56,9 @@ export const getAuthMe = () => request<Me>("/api/auth/me");
 
 export const putAuthPassword = (body: PasswordBody) =>
   request<void>("/api/auth/password", { method: "PUT", body });
+
+export const putAuthZone = (body: ZoneBody) =>
+  request<{ user: User }>("/api/auth/zone", { method: "PUT", body });
 
 export const getAuthSessions = () => request<Sessions>("/api/auth/sessions");
 
