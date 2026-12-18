@@ -122,9 +122,6 @@ export function LivePage({
                   who={view.who}
                   href={(who) => paths.live(id, { ...view, who })}
                 />
-                <p className="text-xs text-muted">
-                  Last 30 minutes. Updates every few seconds.
-                </p>
               </div>
               <StuckTitle stuck={stuck} title={name} />
             </div>
@@ -168,7 +165,9 @@ export function LivePage({
             </div>
           </div>
           <div className="rounded-lg border border-line bg-bg px-(--h-padding) py-3">
-            <p className="mb-2 text-xs text-muted">Events each minute</p>
+            <p className="mb-2 text-xs text-muted">
+              Events each minute. Last 30. Auto update
+            </p>
             <MinuteBars minutes={data.minutes} />
           </div>
           <section aria-label="Newest events" className="flex flex-col gap-2">
