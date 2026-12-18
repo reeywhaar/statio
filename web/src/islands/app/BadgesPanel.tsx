@@ -47,6 +47,38 @@ function useDataKeys(id: string, enabled: boolean) {
 }
 
 /**
+ * A made-up visitor with the badges and a value each of them has had: the caption on a line of
+ * its own, the visitor in a box as a row of a list has them, the same in the panel and the dialog.
+ * The badges follow the id on its line while there is room, and wrap when there is not.
+ */
+function Preview({
+  caption,
+  keys,
+  samples,
+}: {
+  caption: string;
+  keys: string[];
+  samples: Map<string, string[]>;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5 text-sm">
+      <span className="text-muted">{caption}</span>
+      <div className="rounded-lg border border-line bg-bg px-(--h-padding) py-2.5">
+        <VisitorId
+          inline
+          wrap
+          id={sampleId}
+          badges={keys.map((k) => ({
+            key: k,
+            value: samples.get(k)?.[0] ?? "",
+          }))}
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
  * Which values of visitor data show as badges under each visitor's id, in the lists, the log
  * and Live: their name, their type.
  */
@@ -70,24 +102,17 @@ export function BadgesPanel({
     >
       {project ? (
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            {shown.length ? (
-              <>
-                <span className="text-muted">A visitor shows as</span>
-                <VisitorId
-                  id={sampleId}
-                  badges={shown.map((k) => ({
-                    key: k,
-                    value: samples.get(k)?.[0] ?? "…",
-                  }))}
-                />
-              </>
-            ) : (
-              <span className="text-muted">
-                No badges: visitors show as their id.
-              </span>
-            )}
-          </div>
+          {shown.length ? (
+            <Preview
+              caption="A visitor shows as"
+              keys={shown}
+              samples={samples}
+            />
+          ) : (
+            <p className="text-sm text-muted">
+              No badges: visitors show as their id.
+            </p>
+          )}
           <BadgesDialog
             project={project}
             samples={samples}
@@ -338,16 +363,11 @@ function BadgesDialog({
             Add
           </Button>
         </form>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-muted">A visitor will show as</span>
-          <VisitorId
-            id={sampleId}
-            badges={chosen.map((k) => ({
-              key: k,
-              value: samples.get(k)?.[0] ?? "…",
-            }))}
-          />
-        </div>
+        <Preview
+          caption="A visitor will show as"
+          keys={chosen}
+          samples={samples}
+        />
         {error ? <p className="text-accent">{error}</p> : null}
       </div>
     </Dialog>
