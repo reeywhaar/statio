@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { useWidth } from "@app/charts/LineChart";
 import { ticks } from "@app/charts/scale";
@@ -30,6 +30,23 @@ export function MinuteBars({
   const band = width / Math.max(1, n);
   const barW = Math.max(2, Math.min(18, band - 2));
   const picked = at === null ? null : minutes[at];
+  // Above the plot, over the bar it reads, kept inside the chart's width, as the line chart's is:
+  // its width is measured before it is painted, its words being as long as they are.
+  const tip = useRef<HTMLDivElement>(null);
+  const [tipW, setTipW] = useState(0);
+  const readout = picked
+    ? `${clockIn(picked.at, zone)} ${zoneName(zone)}: ${counted(picked.events, "event", "events")}`
+    : "";
+  useLayoutEffect(() => {
+    setTipW(tip.current?.offsetWidth ?? 0);
+  }, [readout]);
+  const tipLeft =
+    at === null
+      ? 0
+      : Math.min(
+          Math.max(0, band * at + band / 2 - tipW / 2),
+          Math.max(0, width - tipW),
+        );
 
   return (
     <div ref={box} className="relative">
@@ -98,9 +115,12 @@ export function MinuteBars({
         />
       </svg>
       {picked ? (
-        <div className="pointer-events-none absolute top-0 right-0 rounded-md border border-line bg-bg px-2 py-1 text-xs shadow-sm tabular-nums">
-          {clockIn(picked.at, zone)} {zoneName(zone)}:{" "}
-          {counted(picked.events, "event", "events")}
+        <div
+          ref={tip}
+          className="pointer-events-none absolute z-10 rounded-md border border-line bg-bg px-2 py-1 text-xs whitespace-nowrap shadow-sm tabular-nums"
+          style={{ left: tipLeft, bottom: height - top + 4 }}
+        >
+          {readout}
         </div>
       ) : null}
     </div>
