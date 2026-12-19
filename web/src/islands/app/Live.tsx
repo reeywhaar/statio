@@ -95,7 +95,12 @@ export function LivePage({
 }) {
   const types = useTypes(id);
   const list = types.data?.types ?? [];
-  const live = useLive(id, { who: view.who, filters: view.filters });
+  // The values left out too: !visitor.data.type:admin is a filter as much as country:DE.
+  const live = useLive(id, {
+    who: view.who,
+    filters: view.filters,
+    not: view.not,
+  });
   const data = live.data;
   const recent = data?.minutes.reduce((t, m) => t + m.events, 0) ?? 0;
   const name = useProject(id).data?.project.name ?? "";

@@ -2,7 +2,7 @@ import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Live, LogEvent } from "@app/api/types";
-import { every, mergeLive, useLive } from "@app/islands/app/Live";
+import { every, LivePage, mergeLive, useLive } from "@app/islands/app/Live";
 import { mount } from "@app/test/harness";
 
 const getProjectsByIdLive = vi.fn();
@@ -10,6 +10,22 @@ const getProjectsByIdLive = vi.fn();
 vi.mock("@app/api/actions", () => ({
   getProjectsByIdLive: (id: string, ask: unknown, after?: string) =>
     getProjectsByIdLive(id, ask, after),
+  getProjectsById: async () => ({
+    project: {
+      id: "p_3f9a1c0d2b7e",
+      name: "blog.example.com",
+      retention: "forever",
+      created: 1765843200,
+      visitors: 0,
+      events: 0,
+    },
+  }),
+  getProjectsByIdTypes: async () => ({ types: [] }),
+  getAuthMe: async () => ({
+    version: "dev",
+    user: { id: "u_1", name: "keeper", admin: true, zone: "utc" },
+    geoip: "dbip",
+  }),
 }));
 
 const event = (id: string): LogEvent => ({
@@ -116,5 +132,30 @@ describe("Live's asking", () => {
 
     await wait(every);
     expect(getProjectsByIdLive).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe("the Live page", () => {
+  afterEach(() => vi.clearAllMocks());
+
+  it("asks under the values left out as well as the filters", async () => {
+    getProjectsByIdLive.mockImplementation(async () => answer([]));
+    mount(
+      <LivePage
+        project="p_3f9a1c0d2b7e"
+        view={{
+          period: "30d",
+          who: "people",
+          filters: { country: ["DE"] },
+          not: { "visitor.data.type": ["admin"] },
+        }}
+      />,
+    );
+    await vi.waitFor(() => expect(getProjectsByIdLive).toHaveBeenCalled());
+    expect(getProjectsByIdLive.mock.calls[0]![1]).toEqual({
+      who: "people",
+      filters: { country: ["DE"] },
+      not: { "visitor.data.type": ["admin"] },
+    });
   });
 });
