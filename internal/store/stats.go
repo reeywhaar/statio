@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -499,6 +500,9 @@ type Row struct {
 	Visitors int64  `json:"visitors"`
 	// Link is a name's latest.
 	Link string `json:"link,omitempty"`
+	// Tags are a name's, as the filters leave them, in order: what tells one kind of name from
+	// another, an author from a page.
+	Tags []string `json:"tags,omitempty"`
 	// Medium and Campaign are a campaign's, beside its source.
 	Medium   *string `json:"medium,omitempty"`
 	Campaign *string `json:"campaign,omitempty"`
@@ -523,7 +527,7 @@ func (s *Store) List(ctx context.Context, p Project, r Range, f Filter, list str
 		// A type's names with type, and every type's together without: what a search looks
 		// through, one question rather than one a type.
 		key, join, group = "n.value", "JOIN names n ON n.seq = e.name_seq", "e.name_seq"
-		extra = ", max(e.link_seq)"
+		extra = ", max(e.link_seq), group_concat(DISTINCT e.tag_seq)"
 	case "tags":
 		key, join, group = "t.value", "JOIN tags t ON t.seq = e.tag_seq", "e.tag_seq"
 	case "referrers":
@@ -569,15 +573,17 @@ func (s *Store) List(ctx context.Context, p Project, r Range, f Filter, list str
 	}
 	out := []Row{}
 	var links []sql.NullInt64
+	var tags []sql.NullString
 	for rows.Next() {
 		var row Row
 		dest := []any{&row.Key, &row.Events, &row.Visitors}
 		var medium, name string
 		var bot bool
 		var link sql.NullInt64
+		var tagSeqs sql.NullString
 		switch list {
 		case "names":
-			dest = append(dest, &link)
+			dest = append(dest, &link, &tagSeqs)
 		case "campaigns":
 			dest = append(dest, &medium, &name)
 		case "visitors":
@@ -592,6 +598,7 @@ func (s *Store) List(ctx context.Context, p Project, r Range, f Filter, list str
 		switch list {
 		case "names":
 			links = append(links, link)
+			tags = append(tags, tagSeqs)
 		case "campaigns":
 			row.Medium, row.Campaign = &medium, &name
 		case "visitors":
@@ -612,6 +619,11 @@ func (s *Store) List(ctx context.Context, p Project, r Range, f Filter, list str
 			}
 		}
 	}
+	if list == "names" {
+		if err := s.nameTags(ctx, out, tags); err != nil {
+			return nil, 0, err
+		}
+	}
 	if list == "visitors" {
 		ids := make([]string, len(out))
 		for i, row := range out {
@@ -630,6 +642,55 @@ func (s *Store) List(ctx context.Context, p Project, r Range, f Filter, list str
 		return nil, 0, fmt.Errorf("list %s: %w", list, err)
 	}
 	return out, total, nil
+}
+
+// nameTags gives each row its tags' values, from the seqs the list query gathered, "4,9", in one
+// question for all of them.
+func (s *Store) nameTags(ctx context.Context, out []Row, seqs []sql.NullString) error {
+	var all []any
+	each := make([][]int64, len(out))
+	for i, list := range seqs {
+		if !list.Valid {
+			continue
+		}
+		for _, part := range strings.Split(list.String, ",") {
+			seq, err := strconv.ParseInt(part, 10, 64)
+			if err != nil {
+				return fmt.Errorf("list names: tag %q: %w", part, err)
+			}
+			each[i] = append(each[i], seq)
+			all = append(all, seq)
+		}
+	}
+	if len(all) == 0 {
+		return nil
+	}
+	rows, err := s.reader.QueryContext(ctx, `SELECT seq, value FROM tags WHERE seq IN (`+strings.Repeat("?, ", len(all)-1)+`?)`, all...)
+	if err != nil {
+		return fmt.Errorf("list names: tags: %w", err)
+	}
+	defer rows.Close()
+	values := map[int64]string{}
+	for rows.Next() {
+		var seq int64
+		var value string
+		if err := rows.Scan(&seq, &value); err != nil {
+			return err
+		}
+		values[seq] = value
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for i, list := range each {
+		for _, seq := range list {
+			if v, ok := values[seq]; ok {
+				out[i].Tags = append(out[i].Tags, v)
+			}
+		}
+		slices.Sort(out[i].Tags)
+	}
+	return nil
 }
 
 // LogVisitor is an event's visitor as the log shows it.

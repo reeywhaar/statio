@@ -313,6 +313,8 @@ export type ListRow = {
   visitors: number;
   /** names: where the name points, "" for nowhere. */
   link?: string;
+  /** names: its tags, as the filters leave them, in order; none for a name never tagged. */
+  tags?: string[];
   /** campaigns: a row each source, medium and campaign; "" for none of either. */
   medium?: string;
   campaign?: string;

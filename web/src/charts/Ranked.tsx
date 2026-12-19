@@ -92,8 +92,9 @@ export function Ranked({
                         {r.name}
                       </span>
                     )}
+                    {/* 2px down: centred on the line box, the icon sat above the letters. */}
                     {r.extra ? (
-                      <span className="relative z-10">{r.extra}</span>
+                      <span className="relative top-0.5 z-10">{r.extra}</span>
                     ) : null}
                   </div>
                   {r.sub ? (

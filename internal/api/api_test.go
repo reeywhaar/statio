@@ -262,6 +262,33 @@ func TestAnEventIsCountedWithWhatItsRequestSays(t *testing.T) {
 	}
 }
 
+func TestANameIsListedWithItsTags(t *testing.T) {
+	h := newHarness(t)
+	a := h.admin()
+	s := a.site("Blog")
+	visitor := "0193b6e2-7c1a-7d3e-9f00-2b1c4d5e6f70"
+	for _, e := range []map[string]any{
+		{"name": "Adam Higgins", "tag": "author"},
+		{"name": "Adam Higgins", "tag": "artist"},
+		{"name": "Adam Higgins", "tag": "author"},
+		{"name": "Home"},
+	} {
+		e["type"], e["visitor"] = "pageview", visitor
+		h.send(s, e).want(t, 202)
+	}
+	names := a.do("GET", "/api/v1/projects/"+s.id+"/lists/names?type=pageview", nil).want(t, 200)
+	if names.str("rows", 0, "key") != "Adam Higgins" || fmt.Sprint(names.get("rows", 0, "tags")) != "[artist author]" {
+		t.Fatalf("a name's tags: %s", names.raw)
+	}
+	if names.str("rows", 1, "key") != "Home" || names.get("rows", 1, "tags") != nil {
+		t.Fatalf("a name without a tag: %s", names.raw)
+	}
+	one := a.do("GET", "/api/v1/projects/"+s.id+"/lists/names?type=pageview&tag=author", nil).want(t, 200)
+	if fmt.Sprint(one.get("rows", 0, "tags")) != "[author]" || one.num("total") != 1 {
+		t.Fatalf("a tag filter leaves its own: %s", one.raw)
+	}
+}
+
 func TestABotIsOneVisitorWhateverIdTheSiteSends(t *testing.T) {
 	h := newHarness(t)
 	a := h.admin()

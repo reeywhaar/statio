@@ -56,6 +56,7 @@ const lists: Partial<Record<ListName, List>> = {
         events: 40,
         visitors: 30,
         link: "https://example.com/posts/hello",
+        tags: ["essay", "post"],
       },
     ],
     total: 1,
@@ -232,6 +233,19 @@ describe("the dashboard", () => {
     );
     expect(
       within(sources).getByRole("button", { name: "All 214…" }),
+    ).toBeTruthy();
+  });
+
+  it("says a name's tags under it, beside its link", async () => {
+    at(defaultView);
+    const what = await screen.findByRole("region", { name: "What" });
+    const name = await within(what).findByRole("link", {
+      name: "Only /posts/hello",
+    });
+    const row = name.closest("tr")!;
+    expect(within(row).getByText("essay · post")).toBeTruthy();
+    expect(
+      within(row).getByRole("link", { name: "Open /posts/hello" }),
     ).toBeTruthy();
   });
 

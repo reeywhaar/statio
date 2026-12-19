@@ -333,6 +333,8 @@ export function rankedRow(tab: Tab, r: ListRow, view: Ask, to: To): RankedRow {
         extra: openable(r.link) ? (
           <OpenLink link={r.link} name={r.key} />
         ) : null,
+        // What kind of name it is, an author or a page, where the site says.
+        sub: r.tags?.length ? r.tags.join(" · ") : undefined,
       };
     case "tags":
       return {

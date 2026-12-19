@@ -137,7 +137,7 @@ total}`, the most events first; `total` is how many rows there are past the limi
 
 | list | `key` is | besides |
 | --- | --- | --- |
-| `names` | a name: a type's with `type`, every type's without | `link` |
+| `names` | a name: a type's with `type`, every type's without | `link`, `tags` |
 | `tags` | a tag | |
 | `referrers` | a host; with `referrer` given, its pages | |
 | `campaigns` | a source | `medium`, `campaign` |

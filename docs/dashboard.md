@@ -52,7 +52,7 @@ hour's, day's or month's numbers.
 Ten rows each, in tabs, the rest a press away, All 214…, in a dialog:
 
 - **What**: a tab for each event type, its names by events, with visitors; a name with a link has
-  a button opening it in another tab. Tags.
+  a button opening it in another tab, and a tagged name its tags under it. Tags.
 - **From**: referrers by host, `direct` for none, and a host's pages once it is chosen;
   campaigns by source, with medium and campaign; countries.
 - **On**: browsers, systems, devices.
