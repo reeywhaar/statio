@@ -60,9 +60,7 @@ export function LineChart({
         ),
       ]
     : series.flatMap((s) => s.values);
-  const yTicks = ticks(0, Math.max(0, ...all), 4, true);
-  const hi = yTicks[yTicks.length - 1] || 1;
-  const left = Math.max(...yTicks.map((t) => count(t).length)) * 7 + 12;
+  const { ticks: yTicks, hi, left } = valueScale(Math.max(0, ...all));
   const right = 12;
   const top = 8;
   const bottom = 22;
@@ -141,28 +139,7 @@ export function LineChart({
       }}
     >
       <svg width={width} height={height} className="block" aria-hidden="true">
-        {yTicks.map((t) => (
-          <g key={t}>
-            <line
-              x1={left}
-              x2={left + plotW}
-              y1={y(t)}
-              y2={y(t)}
-              className={t === 0 ? "stroke-axis" : "stroke-grid"}
-              strokeWidth={1}
-              shapeRendering="crispEdges"
-            />
-            <text
-              x={left - 8}
-              y={y(t)}
-              dy="0.32em"
-              textAnchor="end"
-              className="fill-faint text-[11px] tabular-nums"
-            >
-              {count(t)}
-            </text>
-          </g>
-        ))}
+        <ValueGrid ticks={yTicks} y={y} from={left} to={left + plotW} />
         {times.map((t, i) =>
           xLabels.has(i) ? (
             <text
@@ -368,6 +345,60 @@ function line(
 }
 
 /** How wide a box is, as it changes. */
+/**
+ * A chart's scale of counts: about four round steps from 0 to the first past the highest, the
+ * top of them, and the width of the column their words take at the plot's left. Live's minutes
+ * are scaled as the dashboard's chart is, so the two read alike.
+ */
+export function valueScale(highest: number): {
+  ticks: number[];
+  hi: number;
+  left: number;
+} {
+  const out = ticks(0, Math.max(0, highest), 4, true);
+  return {
+    ticks: out,
+    hi: out[out.length - 1] || 1,
+    left: Math.max(...out.map((t) => count(t).length)) * 7 + 12,
+  };
+}
+
+/** A line across the plot at each step of the scale, said at its left: the one at 0 the axis. */
+export function ValueGrid({
+  ticks: at,
+  y,
+  from,
+  to,
+}: {
+  ticks: number[];
+  y: (v: number) => number;
+  from: number;
+  to: number;
+}) {
+  return at.map((t) => (
+    <g key={t}>
+      <line
+        x1={from}
+        x2={to}
+        y1={y(t)}
+        y2={y(t)}
+        className={t === 0 ? "stroke-axis" : "stroke-grid"}
+        strokeWidth={1}
+        shapeRendering="crispEdges"
+      />
+      <text
+        x={from - 8}
+        y={y(t)}
+        dy="0.32em"
+        textAnchor="end"
+        className="fill-faint text-[11px] tabular-nums"
+      >
+        {count(t)}
+      </text>
+    </g>
+  ));
+}
+
 export function useWidth(box: RefObject<HTMLDivElement | null>): number {
   const [width, setWidth] = useState(640);
   useLayoutEffect(() => {
