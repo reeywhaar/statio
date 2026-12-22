@@ -185,17 +185,23 @@ that would rather it did not, or `Authorization`, takes them out first, as the e
 
 ## A bot is told by its user agent, and is one visitor a user agent
 
-A user agent that names a crawler, a link preview, a monitor or a script is a bot:
+A user agent that names a crawler, a link preview, a monitor, a feed reader or a script is a
+bot, and so is one with a contact link, `(+https://…)`, which is how an automated client says
+whose it is:
 
 ```
 bot|crawl|spider|slurp|archiver|scrape|facebookexternalhit|embedly|preview|headless|lighthouse|
-pingdom|uptime|monitor|curl/|wget/|python-|go-http-client|okhttp|axios|node-fetch|libwww|
-httpclient|java/
+pingdom|uptime|monitor|feed|rss|+http://|+https://|curl/|wget/|python-|go-http-client|okhttp|
+axios|node-fetch|libwww|httpclient|java/
 ```
 
 matched without regard to case, with `cubot`, a phone, taken out first. So is a request whose
 headers were sent and hold no `User-Agent`, since every browser sends one. With no headers sent,
 nothing is known, and the visitor is whoever the site said.
+
+A bot is named by the word the match is in, `Googlebot`; one matched by its link alone, or by a
+bare `RSS`, by the first word of its user agent, `bystander` in `bystander/dev (+https://…)`, and
+failing that by the link's host.
 
 A bot's visitor is its user agent, whatever id the site sent: bots keep no cookies, and would be
 a new visitor on every request. Its id is a UUID made from the SHA-256 of the user agent, version

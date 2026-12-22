@@ -101,6 +101,17 @@ func TestUserAgentsAreReadAsTheBrowsersTheyAre(t *testing.T) {
 		{"Apache-HttpClient/4.5.14 (Java/17.0.13)", Agent{"Apache-HttpClient", "", Unknown, true}},
 		{"Pingdom.com_bot_version_1.4_(http://www.pingdom.com/)", Agent{"Pingdom.com_bot_version_1.4_", "", Unknown, true}},
 		{"Mozilla/5.0+(compatible; UptimeRobot/2.0; http://www.uptimerobot.com/)", Agent{"UptimeRobot", "", Unknown, true}},
+
+		// Feed readers, and whatever leaves a contact link; one named by the link alone, or by a
+		// bare RSS, goes by its first word, and failing that by the link's host.
+		{"bystander/dev (+https://github.com/reeywhaar/bystander; +https://bystander.vyrtsev.com)",
+			Agent{"bystander", "", Unknown, true}},
+		{"Feedly/1.0 (+http://www.feedly.com/fetcher.html; 3 subscribers; like FeedFetcher-Google)",
+			Agent{"Feedly", "", Unknown, true}},
+		{"NetNewsWire (RSS Reader; https://netnewswire.com/)", Agent{"NetNewsWire", "", Unknown, true}},
+		{"FreshRSS/1.24.3 (Linux; https://freshrss.org)", Agent{"FreshRSS", "", Unknown, true}},
+		{"Miniflux/2.2.4 (+https://miniflux.app)", Agent{"Miniflux", "", Unknown, true}},
+		{"Mozilla/5.0 (compatible; +https://fetcher.example.com/about)", Agent{"fetcher.example.com", "", Unknown, true}},
 	} {
 		if got := Parse(c.ua); got != c.want {
 			t.Errorf("%q\n\tread as %+v\n\twanted  %+v", c.ua, got, c.want)

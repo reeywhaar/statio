@@ -29,9 +29,10 @@ type Agent struct {
 	Bot     bool
 }
 
-// bots is docs/events.md's list of what crawlers, link previews, monitors and scripts put in
-// their user agents, matched against one lowercased.
-var bots = regexp.MustCompile(`bot|crawl|spider|slurp|archiver|scrape|facebookexternalhit|embedly|preview|headless|lighthouse|pingdom|uptime|monitor|curl/|wget/|python-|go-http-client|okhttp|axios|node-fetch|libwww|httpclient|java/`)
+// bots is docs/events.md's list of what crawlers, link previews, monitors, feed readers and
+// scripts put in their user agents, matched against one lowercased. A contact link, as
+// "(+https://…)", is how an automated client says whose it is.
+var bots = regexp.MustCompile(`bot|crawl|spider|slurp|archiver|scrape|facebookexternalhit|embedly|preview|headless|lighthouse|pingdom|uptime|monitor|feed|rss|\+https?://|curl/|wget/|python-|go-http-client|okhttp|axios|node-fetch|libwww|httpclient|java/`)
 
 // Parse reads ua. An empty one is nothing known: whether a request without one is a bot depends
 // on whether it sent headers at all, which only the caller can tell.
@@ -48,7 +49,10 @@ func Parse(ua string) Agent {
 }
 
 // botName is whether ua is a bot's, and the product it names itself by: the word the match is
-// in, as "Googlebot" in "Mozilla/5.0 (compatible; Googlebot/2.1; …)".
+// in, as "Googlebot" in "Mozilla/5.0 (compatible; Googlebot/2.1; …)". A contact link is in no
+// word, and a word that is only the match, "RSS" in "NetNewsWire (RSS Reader; …)", names no
+// product: then the bot is the first word of ua, "bystander" in "bystander/dev (+https://…)",
+// unless that is Mozilla's, and failing that the link's host.
 func botName(ua string) (string, bool) {
 	// Cubot makes phones. Lowercased byte for byte and the phone's name blanked to its own
 	// length, so the match's place in lower is its place in ua.
@@ -70,7 +74,27 @@ func botName(ua string) (string, bool) {
 	for end < len(ua) && !separator(ua[end]) {
 		end++
 	}
-	return ua[start:end], true
+	word := ua[start:end]
+	if word != "" && !strings.EqualFold(word, lower[at[0]:at[1]]) {
+		return word, true
+	}
+	if first := firstWord(ua); first != "" && !strings.EqualFold(first, "mozilla") {
+		return first, true
+	}
+	if word == "" {
+		return firstWord(strings.TrimPrefix(strings.TrimPrefix(lower[at[0]:], "+http://"), "+https://")), true
+	}
+	return word, true
+}
+
+// firstWord is s up to its first separator: "bystander" of "bystander/dev (…)".
+func firstWord(s string) string {
+	for i := 0; i < len(s); i++ {
+		if separator(s[i]) {
+			return s[:i]
+		}
+	}
+	return s
 }
 
 func separator(c byte) bool {
