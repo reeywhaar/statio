@@ -248,7 +248,7 @@ func accessBrief(base, text string, tok store.Token, linkEnds time.Time, project
 		"and whatever else you need from here, now. The token works until %s.\n\n", at(linkEnds), at(tok.ExpiresAt))
 	what := "read what its projects have counted: visitors, events, where visitors came from, their countries and browsers"
 	if writes {
-		what = "read what its projects have counted, and make and change projects, their event types and their keys"
+		what = "read what its projects have counted, make and change projects, their event types and their keys, delete events sent by mistake, and merge visitors who are one person"
 	}
 	p("Somebody has let you into statio, self-hosted analytics for sites they run, to %s.\n\n", what)
 
@@ -257,7 +257,7 @@ func accessBrief(base, text string, tok store.Token, linkEnds time.Time, project
 		"%s/api/v1/openapi.json: read it before the first request. Times are Unix seconds; the dashboard's "+
 		"hours, days and months are UTC.\n", base, base)
 	if writes {
-		p("- This token reads and writes: projects, event types and keys. It never sends events: a key does that.\n")
+		p("- This token reads and writes: projects, event types and keys; it deletes events and merges visitors. It never sends events: a key does that.\n")
 	} else {
 		p("- This token reads: every GET. Anything else is `403`.\n")
 	}
@@ -289,6 +289,14 @@ func accessBrief(base, text string, tok store.Token, linkEnds time.Time, project
 		"`tags`, `referrers`, `campaigns`, `countries`, `browsers`, `os`, `devices`, `visitors` or `data` (each value of visitor data, with its `dataKey`).\n")
 	p("- The events themselves, newest first, 100 a page: `GET /api/v1/projects/{id}/events`, paged with `before`.\n")
 	p("- One visitor: `GET /api/v1/projects/{id}/visitors/{uuid}`. The last 30 minutes: `GET /api/v1/projects/{id}/live`.\n")
+	if writes {
+		p("\n## Cleaning up\n\n")
+		p("- An event sent by mistake: `DELETE /api/v1/projects/{id}/events/{eventId}`, its id from the log under the filters that pick it out. " +
+			"A visitor whose only event it was goes with it.\n")
+		p("- One person seen as several visitors, on other browsers or devices: `POST /api/v1/projects/{id}/visitors/{uuid}/merge` " +
+			"`{\"visitors\": [uuid, …]}`. They become one, and the ids merged stay theirs: what the site sends with one later is theirs too. " +
+			"A merge is not undone, so be sure they are one person first.\n")
+	}
 
 	p("\n## How a site sends events\n\n")
 	p("A site's server, never a browser, posts each event to `POST %s/api/v1/events` with one of the project's keys, "+

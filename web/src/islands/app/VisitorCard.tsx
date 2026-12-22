@@ -19,9 +19,10 @@ function campaignLine(c: Campaign): string {
 }
 
 /**
- * The visitor a visitor filter names: their id, first and last seen, where they first came from
- * and with which campaign, their language, their user agents and what each was taken for, and
- * their addresses, each with its country, who holds it, its range and when last used.
+ * The visitor a visitor filter names: their id, and their other ids where visitors were merged
+ * into them, first and last seen, where they first came from and with which campaign, their
+ * language, their user agents and what each was taken for, and their addresses, each with its
+ * country, who holds it, its range and when last used.
  */
 export function VisitorCard({
   id,
@@ -38,6 +39,8 @@ export function VisitorCard({
     queryFn: () => getProjectsByIdVisitorsById(id, visitor),
   });
   const v = card.data;
+  // The filter may name them by an id merged into them: the card says their own.
+  const own = v?.id ?? visitor;
 
   return (
     <section
@@ -46,8 +49,8 @@ export function VisitorCard({
     >
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-sm font-semibold">Visitor</h2>
-        <code className="font-mono text-xs break-all">{visitor}</code>
-        <CopyButton text={visitor} label="the visitor's id" />
+        <code className="font-mono text-xs break-all">{own}</code>
+        <CopyButton text={own} label="the visitor's id" />
         {v?.bot ? <BotMark /> : null}
       </div>
       {card.isError ? (
@@ -73,6 +76,16 @@ export function VisitorCard({
             </dd>
             <dt className="text-muted">Language</dt>
             <dd>{v.language || "Not known"}</dd>
+            {v.ids.length ? (
+              <>
+                <dt className="text-muted">Other ids</dt>
+                <dd className="flex flex-col font-mono text-xs leading-5 break-all">
+                  {v.ids.map((other) => (
+                    <span key={other}>{other}</span>
+                  ))}
+                </dd>
+              </>
+            ) : null}
           </dl>
           {Object.keys(v.data).length ? (
             <div>

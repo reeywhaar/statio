@@ -253,6 +253,44 @@ func (s *Server) visitor(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusBadRequest, CodeInvalid, "A visitor is a UUID.")
 		return
 	}
+	s.visitorCard(w, r, p, id)
+}
+
+// mergeVisitors makes the visitors named one with the visitor of the path, and answers with
+// their card.
+func (s *Server) mergeVisitors(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Visitors []string `json:"visitors"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	p, ok := s.project(w, r)
+	if !ok {
+		return
+	}
+	id := strings.ToLower(r.PathValue("visitor"))
+	others := make([]string, len(req.Visitors))
+	for i, v := range req.Visitors {
+		others[i] = strings.ToLower(v)
+	}
+	for _, v := range append([]string{id}, others...) {
+		if !uuidPattern.MatchString(v) {
+			refuse(w, http.StatusBadRequest, CodeInvalid, "A visitor is a UUID.")
+			return
+		}
+	}
+	if err := s.store.MergeVisitors(r.Context(), p, id, others); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.log.Info("visitors merged", "user", callerOf(r).user.ID, "project", p.ID, "into", id, "count", len(others))
+	s.visitorCard(w, r, p, id)
+}
+
+// visitorCard answers with a visitor's card, with who holds each of their addresses as far as it
+// is known now.
+func (s *Server) visitorCard(w http.ResponseWriter, r *http.Request, p store.Project, id string) {
 	v, err := s.store.Visitor(r.Context(), p, id)
 	if err != nil {
 		s.fail(w, r, err)
@@ -269,6 +307,25 @@ func (s *Server) visitor(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, v)
+}
+
+// deleteEvent deletes one event, one sent by mistake.
+func (s *Server) deleteEvent(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.project(w, r)
+	if !ok {
+		return
+	}
+	id, err := store.EventID(r.PathValue("event"))
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if err := s.store.DeleteEvent(r.Context(), p, id); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.log.Info("event deleted", "user", callerOf(r).user.ID, "project", p.ID, "event", r.PathValue("event"))
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) live(w http.ResponseWriter, r *http.Request) {

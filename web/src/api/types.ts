@@ -391,6 +391,8 @@ export type Campaign = {
 export type VisitorCard = {
   /** The UUID the site sent, or a bot's, made from its user agent. */
   id: string;
+  /** Their other ids, those of the visitors merged into them; any of them names the card. */
+  ids: string[];
   bot: boolean;
   firstSeen: number;
   lastSeen: number;

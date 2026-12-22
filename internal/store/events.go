@@ -184,6 +184,12 @@ func (s *Store) record(ctx context.Context, tx *sql.Tx, p Project, e NewEvent) (
 		}
 	}
 
+	// An id merged into another visitor's is theirs: the event goes to them.
+	who := e.Visitor
+	if err := tx.QueryRowContext(ctx, `SELECT v.uuid FROM visitor_ids i JOIN visitors v ON v.seq = i.visitor_seq
+		WHERE i.project_seq = ? AND i.uuid = ?`, p.Seq, e.Visitor).Scan(&who); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return uuid.UUID{}, err
+	}
 	var visitor int64
 	if err := tx.QueryRowContext(ctx, `
 		INSERT INTO visitors (project_seq, uuid, bot, first_at, last_at, referrer_seq, campaign_seq, language, country)
@@ -196,7 +202,7 @@ func (s *Store) record(ctx context.Context, tx *sql.Tx, p Project, e NewEvent) (
 			language = CASE WHEN excluded.language != '' THEN excluded.language ELSE visitors.language END,
 			country = CASE WHEN excluded.country != '' THEN excluded.country ELSE visitors.country END
 		RETURNING seq`,
-		p.Seq, e.Visitor, e.Bot, at, at, referrer, campaign, e.Language, e.Country).Scan(&visitor); err != nil {
+		p.Seq, who, e.Bot, at, at, referrer, campaign, e.Language, e.Country).Scan(&visitor); err != nil {
 		return uuid.UUID{}, err
 	}
 	if e.IP != "" {
@@ -245,4 +251,33 @@ func intern(ctx context.Context, tx *sql.Tx, query string, args ...any) (int64, 
 func internNull(ctx context.Context, tx *sql.Tx, query string, args ...any) (sql.NullInt64, error) {
 	seq, err := intern(ctx, tx, query, args...)
 	return sql.NullInt64{Int64: seq, Valid: err == nil}, err
+}
+
+// DeleteEvent deletes one of p's events, one sent by mistake. Its visitor is seen first and last
+// when their other events were, and one with none left goes with it, their addresses, user agents
+// and data too. The strings it alone named stay until a sweep that deletes the project's events.
+func (s *Store) DeleteEvent(ctx context.Context, p Project, id []byte) error {
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		var visitor int64
+		err := tx.QueryRowContext(ctx, `DELETE FROM events WHERE id = ? AND project_seq = ? RETURNING visitor_seq`, id, p.Seq).Scan(&visitor)
+		if errors.Is(err, sql.ErrNoRows) {
+			return NotFound("This project has no such event.")
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM visitors WHERE seq = ?1 AND NOT EXISTS (SELECT 1 FROM events WHERE visitor_seq = ?1)`, visitor); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE visitors SET
+			first_at = (SELECT min(at) FROM events WHERE visitor_seq = ?1),
+			last_at = (SELECT max(at) FROM events WHERE visitor_seq = ?1)
+			WHERE seq = ?1`, visitor)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	s.changed()
+	return nil
 }

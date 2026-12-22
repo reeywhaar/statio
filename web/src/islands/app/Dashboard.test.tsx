@@ -264,6 +264,7 @@ describe("the dashboard", () => {
   it("writes the filters as text, takes it edited, and shows a visitor's card for a visitor", async () => {
     api.getProjectsByIdVisitorsById.mockResolvedValue({
       id: visitor,
+      ids: ["0193b6e2-7c1a-7d3e-9f00-2b1c4d5e6f99"],
       bot: false,
       firstSeen: from,
       lastSeen: from + day,
@@ -292,6 +293,10 @@ describe("the dashboard", () => {
       await within(card).findByText("https://mastodon.social/"),
     ).toBeTruthy();
     expect(within(card).getByText("Network unknown")).toBeTruthy();
+    // A visitor merged into them is one of their ids.
+    expect(
+      within(card).getByText("0193b6e2-7c1a-7d3e-9f00-2b1c4d5e6f99"),
+    ).toBeTruthy();
     // A value of their data is everybody's with it, as an address is everybody's from it: each
     // link takes the visitor filter off.
     expect(

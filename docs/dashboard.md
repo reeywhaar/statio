@@ -77,8 +77,8 @@ project's visitor badges name, in their order, with its key: `name:Ines`, `type:
 settings page picks them from the keys its visitors have.
 
 A name's page and a visitor's page are filters too. With `name`, the page has a button opening
-the name's link. With `visitor`, it has the visitor's card: their id, first and
-last seen, where they first came from and with which campaign, their language, their user agents
+the name's link. With `visitor`, it has the visitor's card: their id, and the ids of visitors
+merged into them, any of which opens it, first and last seen, where they first came from and with which campaign, their language, their user agents
 and what each was taken for, and their addresses, each with its country, who holds it, its range,
 and when it was last used.
 

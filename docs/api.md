@@ -152,12 +152,26 @@ browser, os, device, userAgent}], older, newer}`. `before` and `after` are an ev
 `older` and `newer` the ids to page with, `null` at either end. `network` is `{owner, country}`
 where it is known yet, and `null` where not ([dashboard.md](dashboard.md#who-holds-an-address-is-asked-of-its-registry)).
 
-`GET /api/v1/projects/{id}/visitors/{visitorId}` — a visitor's card: `{id, bot, firstSeen,
+`DELETE /api/v1/projects/{id}/events/{eventId}` — `204`: one event, one sent by mistake. Its
+visitor is seen first and last when their other events were, and goes with it if it was their
+only one. Find an event's id in the log, under the filters that pick it out.
+
+`GET /api/v1/projects/{id}/visitors/{visitorId}` — a visitor's card: `{id, ids, bot, firstSeen,
 lastSeen, referrer, campaign, language, userAgents: [{userAgent, browser, os, device, lastSeen}],
-addresses: [{ip, country, network, lastSeen}], data}`. `referrer` and `campaign` are where they first
-came from; `network` is `{owner, name, range, country}`; `data` is what the site has said of them,
-by key. A visitor's `badges`, in the log and the visitors list, are `[{key, value}]`: the
-project's `visitorBadges` keys they have, in its order, and left out where they have none.
+addresses: [{ip, country, network, lastSeen}], data}`. `ids` is their other ids, those of the
+visitors merged into them, and any of them names the card. `referrer` and `campaign` are where
+they first came from; `network` is `{owner, name, range, country}`; `data` is what the site has
+said of them, by key. A visitor's `badges`, in the log and the visitors list, are `[{key, value}]`:
+the project's `visitorBadges` keys they have, in its order, and left out where they have none.
+
+`POST /api/v1/projects/{id}/visitors/{visitorId}/merge` `{visitors}` — `200` and the card: the
+visitors named, 1 to 100 by any of their ids, become one with this one, the same person on another
+browser or device. Their events, addresses, user agents and data become theirs, a key's newest
+value kept; they are seen first and last when the earliest and the latest of them were, came from
+where the first seen came from, and are where and in what language the last seen was. The ids
+merged become `ids`: an event sent later with one is theirs, and a filter by one finds them. A
+visitor merged already is left as it is; a bot is `invalid`, every bot of a user agent being one
+visitor already. A merge is not undone.
 
 `GET /api/v1/projects/{id}/live?after=` — the last 30 minutes, under the filters but not the
 period: `{now, minutes: [{at, events}], events: [ … ]}`. `now` is the visitors of the last five

@@ -24,6 +24,7 @@ var all = []Migration{
 	visitorBadges,
 	userZone,
 	feedReadersAreBots,
+	visitorIDs,
 }
 
 // exec runs a statement block as one migration.

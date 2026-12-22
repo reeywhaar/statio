@@ -156,6 +156,8 @@ cannot: that this visitor is an admin, or their name.
   says someone is an admin, `!visitor.data.type:admin` leaves out their visits from before they
   signed in on that browser.
 - A bot's is let go: every bot of a user agent is one visitor.
+- A visitor merged into another, the same person on another browser, is the other from then on:
+  what the site sends with their id is the other's ([api.md](api.md)).
 - It goes when the visitor does, with their last event.
 
 A site sends it when it knows, usually once someone signs in, or with every event, whichever is

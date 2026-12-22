@@ -484,6 +484,14 @@
       "type": "string",
       "format": "uuid"
      },
+     "ids": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "Their other ids, those of the visitors merged into them; any of them names the visitor."
+     },
      "bot": {
       "type": "boolean"
      },
@@ -2231,6 +2239,40 @@
     "description": "Visitor data filters as visitor.data.{key}=value, and not.visitor.data.{key}=value to leave one out."
    }
   },
+  "/api/v1/projects/{id}/events/{event}": {
+   "delete": {
+    "summary": "Delete one event, one sent by mistake. Its visitor goes with it if it was their only one.",
+    "x-statio-scope": "write",
+    "responses": {
+     "204": {
+      "description": "Gone."
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "A project's id, as p_3f9a1c0d2b7e.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "event",
+      "in": "path",
+      "required": true,
+      "description": "An event's id, a UUID, as the log names it.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
   "/api/v1/projects/{id}/visitors/{visitor}": {
    "get": {
     "summary": "All a project knows of a visitor.",
@@ -2270,6 +2312,72 @@
       }
      }
     ]
+   }
+  },
+  "/api/v1/projects/{id}/visitors/{visitor}/merge": {
+   "post": {
+    "summary": "Make the visitors named one with this one, the same person on another browser or device. Their ids become this visitor's ids: an event sent later with one is theirs. Not undone.",
+    "x-statio-scope": "write",
+    "responses": {
+     "200": {
+      "description": "The visitor, merged.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Visitor"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "A project's id, as p_3f9a1c0d2b7e.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "visitor",
+      "in": "path",
+      "required": true,
+      "description": "The UUID of the visitor the others become, or one of their ids.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "visitors"
+        ],
+        "properties": {
+         "visitors": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "description": "The visitors to merge in, by any of their ids. A bot is refused."
+         }
+        }
+       }
+      }
+     }
+    }
    }
   },
   "/api/v1/projects/{id}/live": {

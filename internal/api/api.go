@@ -125,7 +125,9 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store, spa *SPA, in *in
 	s.mux.Handle("GET /api/v1/projects/{id}/stats", s.read(s.stats))
 	s.mux.Handle("GET /api/v1/projects/{id}/lists/{list}", s.read(s.list))
 	s.mux.Handle("GET /api/v1/projects/{id}/events", s.read(s.eventLog))
+	s.mux.Handle("DELETE /api/v1/projects/{id}/events/{event}", s.write(s.deleteEvent))
 	s.mux.Handle("GET /api/v1/projects/{id}/visitors/{visitor}", s.read(s.visitor))
+	s.mux.Handle("POST /api/v1/projects/{id}/visitors/{visitor}/merge", s.write(s.mergeVisitors))
 	s.mux.Handle("GET /api/v1/projects/{id}/live", s.read(s.live))
 
 	// What /api/v1 is, for whoever is about to ask for a token to use it.

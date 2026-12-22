@@ -387,6 +387,100 @@ func TestTokensAndKeysEachDoTheirOwnThing(t *testing.T) {
 	h.with(s.key).do("GET", "/api/v1/projects", nil).want(t, 403)
 }
 
+func TestAnEventSentByMistakeIsDeleted(t *testing.T) {
+	h := newHarness(t)
+	a := h.admin()
+	s := a.site("Blog")
+	kept, mistaken := "0193b6e2-7c1a-7d3e-9f00-2b1c4d5e6f70", "0193b6e2-7c1a-7d3e-9f00-2b1c4d5e6f71"
+	earlier := h.now.Add(-2 * time.Hour).Unix()
+	h.send(s, map[string]any{"type": "pageview", "name": "/", "visitor": kept, "at": float64(earlier)}).want(t, 202)
+	h.send(s, map[string]any{"type": "pageview", "name": "/test", "visitor": kept, "at": float64(h.now.Add(-time.Hour).Unix())}).want(t, 202)
+	h.send(s, map[string]any{"type": "pageview", "name": "/test", "visitor": mistaken}).want(t, 202)
+	var tests []string
+	for _, e := range a.do("GET", "/api/v1/projects/"+s.id+"/events", nil).want(t, 200).get("events").([]any) {
+		if e := e.(map[string]any); e["name"] == "/test" {
+			tests = append(tests, e["id"].(string))
+		}
+	}
+	if len(tests) != 2 {
+		t.Fatalf("%d test events logged", len(tests))
+	}
+	read := a.do("POST", "/api/auth/tokens", map[string]any{"name": "script", "scope": "read", "expiresIn": "1d", "idleFor": "never"}).want(t, 201).str("secret")
+	h.with(read).do("DELETE", "/api/v1/projects/"+s.id+"/events/"+tests[0], nil).want(t, 403)
+	write := a.do("POST", "/api/auth/tokens", map[string]any{"name": "agent", "scope": "write", "expiresIn": "1d", "idleFor": "never"}).want(t, 201).str("secret")
+	for _, id := range tests {
+		h.with(write).do("DELETE", "/api/v1/projects/"+s.id+"/events/"+id, nil).want(t, 204)
+	}
+	h.with(write).do("DELETE", "/api/v1/projects/"+s.id+"/events/"+tests[0], nil).want(t, 404)
+	h.with(write).do("DELETE", "/api/v1/projects/"+s.id+"/events/nonsense", nil).want(t, 400)
+
+	logged := a.do("GET", "/api/v1/projects/"+s.id+"/events", nil).want(t, 200).get("events").([]any)
+	if len(logged) != 1 || logged[0].(map[string]any)["name"] != "/" {
+		t.Fatalf("logged after: %v", logged)
+	}
+	if got := a.do("GET", "/api/v1/projects/"+s.id+"/visitors/"+kept, nil).want(t, 200).num("lastSeen"); int64(got) != earlier {
+		t.Fatalf("last seen %d, want %d, the event left", got, earlier)
+	}
+	// The visitor whose only event it was goes with it.
+	a.do("GET", "/api/v1/projects/"+s.id+"/visitors/"+mistaken, nil).want(t, 404)
+}
+
+func TestVisitorsMergedAreOneWithEveryIdTheyHad(t *testing.T) {
+	h := newHarness(t)
+	a := h.admin()
+	s := a.site("Blog")
+	laptop, phone := "0193b6e2-7c1a-7d3e-9f00-2b1c4d5e6f70", "0193b6e2-7c1a-7d3e-9f00-2b1c4d5e6f71"
+	firefox := "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:146.0) Gecko/20100101 Firefox/146.0"
+	first, then := h.now.Add(-3*time.Hour).Unix(), h.now.Add(-time.Hour).Unix()
+	// The phone came first, from a link; the laptop since, and says who it is.
+	h.send(s, map[string]any{"type": "pageview", "name": "/", "at": float64(first),
+		"visitor": map[string]any{"id": phone, "data": map[string]any{"device": "phone"}},
+		"request": map[string]any{"ip": "203.0.113.9", "headers": map[string]any{"User-Agent": iphone, "Referer": "https://mastodon.social/@someone"}}}).want(t, 202)
+	h.send(s, map[string]any{"type": "pageview", "name": "/posts", "at": float64(then),
+		"visitor": map[string]any{"id": laptop, "data": map[string]any{"name": "Ines"}},
+		"request": map[string]any{"ip": "198.51.100.7", "headers": map[string]any{"User-Agent": firefox}}}).want(t, 202)
+	h.send(s, map[string]any{"type": "pageview", "name": "/", "visitor": "0193b6e2-7c1a-7d3e-9f00-2b1c4d5e6f72",
+		"request": map[string]any{"headers": map[string]any{"User-Agent": googlebot}}}).want(t, 202)
+	bot := "/api/v1/projects/" + s.id + "/lists/visitors?who=bots"
+	botID := a.do("GET", bot, nil).want(t, 200).str("rows", 0, "key")
+
+	merge := "/api/v1/projects/" + s.id + "/visitors/" + laptop + "/merge"
+	read := a.do("POST", "/api/auth/tokens", map[string]any{"name": "script", "scope": "read", "expiresIn": "1d", "idleFor": "never"}).want(t, 201).str("secret")
+	h.with(read).do("POST", merge, map[string]any{"visitors": []string{phone}}).want(t, 403)
+	a.do("POST", merge, map[string]any{"visitors": []string{botID}}).want(t, 400)
+	a.do("POST", merge, map[string]any{"visitors": []string{"0193b6e2-7c1a-7d3e-9f00-2b1c4d5e6fff"}}).want(t, 404)
+	a.do("POST", merge, map[string]any{"visitors": []string{}}).want(t, 400)
+
+	card := a.do("POST", merge, map[string]any{"visitors": []string{strings.ToUpper(phone)}}).want(t, 200)
+	if card.str("id") != laptop || fmt.Sprint(card.get("ids")) != "["+phone+"]" {
+		t.Fatalf("merged: %s", card.raw)
+	}
+	if int64(card.num("firstSeen")) != first || int64(card.num("lastSeen")) != then || card.str("referrer") != "https://mastodon.social/@someone" {
+		t.Fatalf("seen and came from: %s", card.raw)
+	}
+	if card.str("data", "name") != "Ines" || card.str("data", "device") != "phone" || len(card.get("userAgents").([]any)) != 2 || len(card.get("addresses").([]any)) != 2 {
+		t.Fatalf("what each said and was seen with: %s", card.raw)
+	}
+	// Either id names them, and the filter by either holds all their events.
+	if got := a.do("GET", "/api/v1/projects/"+s.id+"/visitors/"+phone, nil).want(t, 200).str("id"); got != laptop {
+		t.Fatalf("the phone's id is %s's card", got)
+	}
+	for _, id := range []string{laptop, phone} {
+		if n := len(a.do("GET", "/api/v1/projects/"+s.id+"/events?visitor="+id, nil).want(t, 200).get("events").([]any)); n != 2 {
+			t.Fatalf("visitor=%s: %d events", id, n)
+		}
+	}
+	// What the phone sends from now on is theirs too, and merging again changes nothing.
+	h.send(s, map[string]any{"type": "pageview", "name": "/later", "visitor": phone}).want(t, 202)
+	a.do("POST", merge, map[string]any{"visitors": []string{phone}}).want(t, 200)
+	if n := a.do("GET", "/api/v1/projects/"+s.id+"/lists/visitors", nil).want(t, 200).num("total"); n != 1 {
+		t.Fatalf("%d visitors after the merge", n)
+	}
+	if got := a.do("GET", "/api/v1/projects/"+s.id+"/visitors/"+laptop, nil).want(t, 200).num("lastSeen"); int64(got) != h.now.Unix() {
+		t.Fatalf("last seen %d, not with the phone's event since", got)
+	}
+}
+
 func TestSomebodyElsesProjectIsNotFound(t *testing.T) {
 	h := newHarness(t)
 	a := h.admin()

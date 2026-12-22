@@ -246,7 +246,7 @@ func kept(p Project, v Values) []clause {
 	within("e.tag_seq", "SELECT seq FROM tags WHERE project_seq = ? AND value", v.Tag, p.Seq)
 	within("e.campaign_seq", "SELECT seq FROM campaigns WHERE source", v.Source)
 	within("e.campaign_seq", "SELECT seq FROM campaigns WHERE name", v.Campaign)
-	// A visitor is their UUID, or a part of one any visitor's holds: the end a badge shows.
+	// A visitor is their UUID, one of their others, or a part of one: the end a badge shows.
 	// LIKE's own characters are themselves.
 	if len(v.Visitor) > 0 {
 		var whole, or []string
@@ -266,7 +266,11 @@ func kept(p Project, v Values) []clause {
 				a = append(a, id)
 			}
 		}
-		add("e.visitor_seq IN (SELECT seq FROM visitors WHERE project_seq = ? AND ("+strings.Join(or, " OR ")+"))", append(a, parts...)...)
+		// Or one of their other ids, merged into them.
+		match := strings.Join(or, " OR ")
+		args := append(a, parts...)
+		add("(e.visitor_seq IN (SELECT seq FROM visitors WHERE project_seq = ? AND ("+match+")) OR e.visitor_seq IN (SELECT visitor_seq FROM visitor_ids WHERE project_seq = ? AND ("+match+")))",
+			append(append([]any{}, args...), args...)...)
 	}
 	// Whatever a visitor's data says now holds for all of their events, those before it was said.
 	keys := make([]string, 0, len(v.Data))
@@ -941,9 +945,11 @@ type VisitorCard struct {
 	Addresses  []VisitorAddress `json:"addresses"`
 	// Data is what the site has said of them, by key.
 	Data map[string]string `json:"data"`
+	// IDs is their other ids, those of the visitors merged into them.
+	IDs []string `json:"ids"`
 }
 
-// Visitor is p's visitor of this UUID.
+// Visitor is p's visitor of this UUID, or the one it was merged into.
 func (s *Store) Visitor(ctx context.Context, p Project, id string) (VisitorCard, error) {
 	var (
 		v        VisitorCard
@@ -952,7 +958,8 @@ func (s *Store) Visitor(ctx context.Context, p Project, id string) (VisitorCard,
 		campaign sql.NullInt64
 	)
 	err := s.reader.QueryRowContext(ctx, `SELECT v.seq, v.uuid, v.bot, v.first_at, v.last_at, r.url, v.campaign_seq, v.language
-		FROM visitors v LEFT JOIN referrers r ON r.seq = v.referrer_seq WHERE v.project_seq = ? AND v.uuid = ?`, p.Seq, id).
+		FROM visitors v LEFT JOIN referrers r ON r.seq = v.referrer_seq WHERE v.project_seq = ?1
+		AND (v.uuid = ?2 OR v.seq = (SELECT visitor_seq FROM visitor_ids WHERE project_seq = ?1 AND uuid = ?2))`, p.Seq, id).
 		Scan(&seq, &v.ID, &v.Bot, &v.FirstSeen, &v.LastSeen, &ref, &campaign, &v.Language)
 	if errors.Is(err, sql.ErrNoRows) {
 		return VisitorCard{}, NotFound("This project has no such visitor; one with no events left is deleted with them.")
@@ -961,6 +968,23 @@ func (s *Store) Visitor(ctx context.Context, p Project, id string) (VisitorCard,
 		return VisitorCard{}, err
 	}
 	v.Referrer = ref.String
+	v.IDs = []string{}
+	irows, err := s.reader.QueryContext(ctx, `SELECT uuid FROM visitor_ids WHERE visitor_seq = ? ORDER BY uuid`, seq)
+	if err != nil {
+		return VisitorCard{}, err
+	}
+	for irows.Next() {
+		var other string
+		if err := irows.Scan(&other); err != nil {
+			irows.Close()
+			return VisitorCard{}, err
+		}
+		v.IDs = append(v.IDs, other)
+	}
+	irows.Close()
+	if err := irows.Err(); err != nil {
+		return VisitorCard{}, err
+	}
 	v.Data = map[string]string{}
 	drows, err := s.reader.QueryContext(ctx, `SELECT key, value FROM visitor_data WHERE visitor_seq = ?`, seq)
 	if err != nil {

@@ -52,6 +52,10 @@ latest language, and the user agents and addresses they were seen with, each wit
 bot's UUID is made from the SHA-256 of its user agent, so one user agent is one visitor whatever
 the site sent.
 
+A visitor merged into another is deleted, and their UUID kept in `visitor_ids` as one of the
+other's, with the ids merged into them before: an event sent with one is recorded as the other's,
+and a filter by one finds them. They go with the visitor.
+
 ## A user agent is parsed once, when first seen
 
 Into a browser, a system, a device and whether a bot, kept beside it in `user_agents`. A parser
