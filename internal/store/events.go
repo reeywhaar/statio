@@ -190,6 +190,8 @@ func (s *Store) record(ctx context.Context, tx *sql.Tx, p Project, e NewEvent) (
 		WHERE i.project_seq = ? AND i.uuid = ?`, p.Seq, e.Visitor).Scan(&who); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return uuid.UUID{}, err
 	}
+	// Where they came from is where their first visit came from, nowhere for a direct one: a
+	// later visit from somewhere changes nothing, and one from before, sent since, is the first.
 	var visitor int64
 	if err := tx.QueryRowContext(ctx, `
 		INSERT INTO visitors (project_seq, uuid, bot, first_at, last_at, referrer_seq, campaign_seq, language, country)
@@ -197,8 +199,8 @@ func (s *Store) record(ctx context.Context, tx *sql.Tx, p Project, e NewEvent) (
 		ON CONFLICT (project_seq, uuid) DO UPDATE SET
 			first_at = min(visitors.first_at, excluded.first_at),
 			last_at = max(visitors.last_at, excluded.last_at),
-			referrer_seq = coalesce(visitors.referrer_seq, excluded.referrer_seq),
-			campaign_seq = coalesce(visitors.campaign_seq, excluded.campaign_seq),
+			referrer_seq = CASE WHEN excluded.first_at < visitors.first_at THEN excluded.referrer_seq ELSE visitors.referrer_seq END,
+			campaign_seq = CASE WHEN excluded.first_at < visitors.first_at THEN excluded.campaign_seq ELSE visitors.campaign_seq END,
 			language = CASE WHEN excluded.language != '' THEN excluded.language ELSE visitors.language END,
 			country = CASE WHEN excluded.country != '' THEN excluded.country ELSE visitors.country END
 		RETURNING seq`,
@@ -254,8 +256,8 @@ func internNull(ctx context.Context, tx *sql.Tx, query string, args ...any) (sql
 }
 
 // DeleteEvent deletes one of p's events, one sent by mistake. Its visitor is seen first and last
-// when their other events were, and one with none left goes with it, their addresses, user agents
-// and data too. The strings it alone named stay until a sweep that deletes the project's events.
+// when their other events were, and came from where the first of them did; one with none left
+// goes with it, their addresses, user agents and data too. The strings it alone named stay until a sweep that deletes the project's events.
 func (s *Store) DeleteEvent(ctx context.Context, p Project, id []byte) error {
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		var visitor int64
@@ -271,7 +273,9 @@ func (s *Store) DeleteEvent(ctx context.Context, p Project, id []byte) error {
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE visitors SET
 			first_at = (SELECT min(at) FROM events WHERE visitor_seq = ?1),
-			last_at = (SELECT max(at) FROM events WHERE visitor_seq = ?1)
+			last_at = (SELECT max(at) FROM events WHERE visitor_seq = ?1),
+			referrer_seq = (SELECT referrer_seq FROM events WHERE visitor_seq = ?1 ORDER BY at, id LIMIT 1),
+			campaign_seq = (SELECT campaign_seq FROM events WHERE visitor_seq = ?1 ORDER BY at, id LIMIT 1)
 			WHERE seq = ?1`, visitor)
 		return err
 	})

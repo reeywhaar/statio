@@ -216,11 +216,15 @@ until asked for them.
 its scheme, host and path: a query or a fragment is where a page puts what is nobody else's
 business. The dashboard lists referrers by host, and a host's pages under it.
 
+A visitor came from where their first visit came from: a later visit from somewhere changes
+nothing, so one who came directly first is direct for good. An event of the site's history from
+before their first visit, sent since, is their first visit.
+
 ## A campaign is read from the request's url
 
 `utm_source`, `utm_medium`, `utm_campaign`, `utm_term` and `utm_content` of `request.url`, each cut to
 128 characters; `ref` counts as the source when there is no `utm_source`. The event keeps them,
-and so does its visitor, the first time it has any, as where they first came from.
+and its visitor keeps their first visit's, none if it had none, as a referrer is kept.
 
 ## A country is the address's when the event arrives
 

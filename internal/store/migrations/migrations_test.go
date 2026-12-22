@@ -54,3 +54,45 @@ func up(t *testing.T, db *sql.DB, m Migration) {
 		t.Fatal(err)
 	}
 }
+
+// A visitor who came directly first is direct, whatever came after; one whose first visit has
+// lapsed keeps where it came from.
+func TestWhereAVisitorCameFromIsTheirFirstVisits(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	for _, m := range []Migration{initialSchema, visitorData, visitorBadges, userZone, feedReadersAreBots, visitorIDs} {
+		up(t, db, m)
+	}
+	for _, q := range []string{
+		// Visitor 1 came directly at 100, and from referrer 7 at 200, which filled it.
+		`INSERT INTO visitors (seq, project_seq, uuid, bot, first_at, last_at, referrer_seq) VALUES (1, 1, 'a', 0, 100, 200, 7)`,
+		`INSERT INTO events (project_seq, id, at, type_seq, visitor_seq, bot, name_seq) VALUES (1, x'01', 100, 1, 1, 0, 1)`,
+		`INSERT INTO events (project_seq, id, at, type_seq, visitor_seq, bot, name_seq, referrer_seq) VALUES (1, x'02', 200, 1, 1, 0, 1, 7)`,
+		// Visitor 2 came from referrer 8 at 50, an event since gone, and directly at 300.
+		`INSERT INTO visitors (seq, project_seq, uuid, bot, first_at, last_at, referrer_seq) VALUES (2, 1, 'b', 0, 50, 300, 8)`,
+		`INSERT INTO events (project_seq, id, at, type_seq, visitor_seq, bot, name_seq) VALUES (1, x'03', 300, 1, 2, 0, 1)`,
+	} {
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	up(t, db, firstVisitSaysWhereFrom)
+	for seq, want := range map[int]string{1: "direct", 2: "8"} {
+		var ref sql.NullInt64
+		if err := db.QueryRowContext(ctx, `SELECT referrer_seq FROM visitors WHERE seq = ?`, seq).Scan(&ref); err != nil {
+			t.Fatal(err)
+		}
+		got := "direct"
+		if ref.Valid {
+			got = fmt.Sprint(ref.Int64)
+		}
+		if got != want {
+			t.Errorf("visitor %d came from %s, want %s", seq, got, want)
+		}
+	}
+}

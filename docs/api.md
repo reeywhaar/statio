@@ -159,10 +159,11 @@ only one. Find an event's id in the log, under the filters that pick it out.
 `GET /api/v1/projects/{id}/visitors/{visitorId}` — a visitor's card: `{id, ids, bot, firstSeen,
 lastSeen, referrer, campaign, language, userAgents: [{userAgent, browser, os, device, lastSeen}],
 addresses: [{ip, country, network, lastSeen}], data}`. `ids` is their other ids, those of the
-visitors merged into them, and any of them names the card. `referrer` and `campaign` are where
-they first came from; `network` is `{owner, name, range, country}`; `data` is what the site has
-said of them, by key. A visitor's `badges`, in the log and the visitors list, are `[{key, value}]`:
-the project's `visitorBadges` keys they have, in its order, and left out where they have none.
+visitors merged into them, and any of them names the card. `referrer` and `campaign` are their
+first visit's, `""` and `null` for a direct one, whatever came after; `network` is `{owner, name,
+range, country}`; `data` is what the site has said of them, by key. A visitor's `badges`, in the
+log and the visitors list, are `[{key, value}]`: the project's `visitorBadges` keys they have, in
+its order, and left out where they have none.
 
 `POST /api/v1/projects/{id}/visitors/{visitorId}/merge` `{visitors}` — `200` and the card: the
 visitors named, 1 to 100 by any of their ids, become one with this one, the same person on another

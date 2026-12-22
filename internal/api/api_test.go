@@ -481,6 +481,44 @@ func TestVisitorsMergedAreOneWithEveryIdTheyHad(t *testing.T) {
 	}
 }
 
+func TestAVisitorCameFromWhereTheirFirstVisitDid(t *testing.T) {
+	h := newHarness(t)
+	a := h.admin()
+	s := a.site("Blog")
+	visitor := "0193b6e2-7c1a-7d3e-9f00-2b1c4d5e6f70"
+	card := "/api/v1/projects/" + s.id + "/visitors/" + visitor
+	from := func(referrer string, at time.Time) map[string]any {
+		headers := map[string]any{"User-Agent": iphone}
+		if referrer != "" {
+			headers["Referer"] = referrer
+		}
+		return map[string]any{"type": "pageview", "name": "/", "visitor": visitor, "at": float64(at.Unix()),
+			"request": map[string]any{"url": "https://blog.example.com/", "headers": headers}}
+	}
+	// Directly first, from Mastodon after: direct.
+	h.send(s, from("", h.now.Add(-2*time.Hour))).want(t, 202)
+	h.send(s, from("https://mastodon.social/@someone", h.now.Add(-time.Hour))).want(t, 202)
+	if got := a.do("GET", card, nil).want(t, 200).str("referrer"); got != "" {
+		t.Fatalf("came from %q after coming directly first", got)
+	}
+	// A visit from before, sent since, is the first.
+	h.send(s, from("https://web.telegram.org/", h.now.Add(-3*time.Hour))).want(t, 202)
+	if got := a.do("GET", card, nil).want(t, 200).str("referrer"); got != "https://web.telegram.org/" {
+		t.Fatalf("came from %q, not where the visit from before did", got)
+	}
+	// And with it deleted, the direct one is first again.
+	var telegram string
+	for _, e := range a.do("GET", "/api/v1/projects/"+s.id+"/events", nil).want(t, 200).get("events").([]any) {
+		if e := e.(map[string]any); int64(e["at"].(float64)) == h.now.Add(-3*time.Hour).Unix() {
+			telegram = e["id"].(string)
+		}
+	}
+	a.do("DELETE", "/api/v1/projects/"+s.id+"/events/"+telegram, nil).want(t, 204)
+	if got := a.do("GET", card, nil).want(t, 200).str("referrer"); got != "" {
+		t.Fatalf("came from %q once the first visit was deleted", got)
+	}
+}
+
 func TestSomebodyElsesProjectIsNotFound(t *testing.T) {
 	h := newHarness(t)
 	a := h.admin()

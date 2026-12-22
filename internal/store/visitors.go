@@ -13,7 +13,8 @@ const mergeMost = 100
 // MergeVisitors makes others one visitor with into: the same person on another browser or
 // device. Their events, addresses, user agents and data become into's, each key's newest value
 // kept, and into is seen first and last when the earliest and the latest of them were, came from
-// where the first seen came from, and is where and in what language the last seen was. Their ids
+// where the first seen came from, nowhere if directly, and is where and in what language the last
+// seen was. Their ids
 // become into's, so an event sent later with one is into's too. Each visitor is named by any of
 // their ids; one already into's is left as it is. A bot is merged with nobody: every bot of a
 // user agent is one visitor already.
@@ -78,10 +79,8 @@ func merge(ctx context.Context, tx *sql.Tx, into, from int64) error {
 		`INSERT INTO visitor_data (visitor_seq, key, value, at) SELECT ?1, key, value, at FROM visitor_data WHERE visitor_seq = ?2
 			ON CONFLICT (visitor_seq, key) DO UPDATE SET value = excluded.value, at = excluded.at WHERE excluded.at > visitor_data.at`,
 		`UPDATE visitors SET
-			referrer_seq = CASE WHEN o.first_at < visitors.first_at THEN coalesce(o.referrer_seq, visitors.referrer_seq)
-				ELSE coalesce(visitors.referrer_seq, o.referrer_seq) END,
-			campaign_seq = CASE WHEN o.first_at < visitors.first_at THEN coalesce(o.campaign_seq, visitors.campaign_seq)
-				ELSE coalesce(visitors.campaign_seq, o.campaign_seq) END,
+			referrer_seq = CASE WHEN o.first_at < visitors.first_at THEN o.referrer_seq ELSE visitors.referrer_seq END,
+			campaign_seq = CASE WHEN o.first_at < visitors.first_at THEN o.campaign_seq ELSE visitors.campaign_seq END,
 			language = CASE WHEN (o.last_at > visitors.last_at AND o.language != '') OR visitors.language = '' THEN o.language
 				ELSE visitors.language END,
 			country = CASE WHEN (o.last_at > visitors.last_at AND o.country != '') OR visitors.country = '' THEN o.country
