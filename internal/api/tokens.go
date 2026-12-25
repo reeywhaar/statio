@@ -291,6 +291,9 @@ func accessBrief(base, text string, tok store.Token, linkEnds time.Time, project
 	p("- One visitor: `GET /api/v1/projects/{id}/visitors/{uuid}`. The last 30 minutes: `GET /api/v1/projects/{id}/live`.\n")
 	if writes {
 		p("\n## Cleaning up\n\n")
+		p("- Events counted with a wrong name, link or tag: `PATCH /api/v1/projects/{id}/events?type=…` with the log's filters, " +
+			"and `{\"name\"?, \"link\"?, \"tag\"?}`. `type` is required; the period is all time and `who` everybody unless given. " +
+			"Ask with `&dry=true` first: it says how many events it would change, and changes none.\n")
 		p("- An event sent by mistake: `DELETE /api/v1/projects/{id}/events/{eventId}`, its id from the log under the filters that pick it out. " +
 			"A visitor whose only event it was goes with it.\n")
 		p("- One person seen as several visitors, on other browsers or devices: `POST /api/v1/projects/{id}/visitors/{uuid}/merge` " +

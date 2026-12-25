@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/binary"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -284,4 +285,61 @@ func (s *Store) DeleteEvent(ctx context.Context, p Project, id []byte) error {
 	}
 	s.changed()
 	return nil
+}
+
+// EventChange is what a change makes of the events it picks: a name, a link or a tag, each nil to
+// keep, and a link or a tag "" to take away.
+type EventChange struct {
+	Name, Link, Tag *string
+}
+
+// ChangeEvents sets the name, link or tag of p's events in r under f, a site's mistake put right,
+// and says how many there were; dry, it only counts them. The rest of each event stays as it was:
+// its id, moment, type, visitor, address and user agent. A string no event names any more stays
+// until a sweep that deletes the project's events.
+func (s *Store) ChangeEvents(ctx context.Context, p Project, r Range, f Filter, c EventChange, dry bool) (int64, error) {
+	cond, args := where(p, &r, f, true)
+	var n int64
+	if dry {
+		err := s.reader.QueryRowContext(ctx, `SELECT count(*) FROM events e WHERE `+cond, args...).Scan(&n)
+		return n, err
+	}
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		var set []string
+		var values []any
+		for _, col := range []struct {
+			column, table string
+			value         *string
+		}{{"name_seq", "names", c.Name}, {"link_seq", "links", c.Link}, {"tag_seq", "tags", c.Tag}} {
+			switch {
+			case col.value == nil:
+			case *col.value == "":
+				set = append(set, col.column+" = NULL")
+			default:
+				seq, err := intern(ctx, tx, `INSERT INTO `+col.table+` (project_seq, value) VALUES (?, ?)
+					ON CONFLICT (project_seq, value) DO UPDATE SET value = excluded.value RETURNING seq`, p.Seq, *col.value)
+				if err != nil {
+					return err
+				}
+				set = append(set, col.column+" = ?")
+				values = append(values, seq)
+			}
+		}
+		if len(set) == 0 {
+			return Invalid("A change sets name, link or tag.")
+		}
+		res, err := tx.ExecContext(ctx, `UPDATE events AS e SET `+strings.Join(set, ", ")+` WHERE `+cond, append(values, args...)...)
+		if err != nil {
+			return err
+		}
+		n, err = res.RowsAffected()
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+	if n > 0 {
+		s.changed()
+	}
+	return n, nil
 }

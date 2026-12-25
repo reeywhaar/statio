@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"statio/internal/rdap"
 	"statio/internal/store"
@@ -326,6 +327,84 @@ func (s *Server) deleteEvent(w http.ResponseWriter, r *http.Request) {
 	}
 	s.log.Info("event deleted", "user", callerOf(r).user.ID, "project", p.ID, "event", r.PathValue("event"))
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// changeEvents sets the name, link or tag of the events the log's filters pick, a site's mistake
+// put right, and says how many there were; with dry=true it only counts them. type is required,
+// so no query changes a whole project, and the period is all of it and who is everybody unless
+// given: a change that quietly left the older events or the bots' behind would not be one.
+func (s *Server) changeEvents(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Name *string `json:"name"`
+		Link *string `json:"link"`
+		Tag  *string `json:"tag"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	p, ok := s.project(w, r)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	for key, all := range map[string]string{"period": "all", "who": store.WhoAll} {
+		if q.Get(key) == "" {
+			q.Set(key, all)
+		}
+	}
+	f, ok := filterOf(w, q)
+	if !ok {
+		return
+	}
+	if len(f.Values.Type) == 0 {
+		refuse(w, http.StatusBadRequest, CodeInvalid, "A change names the type of the events it changes, as type=play.")
+		return
+	}
+	c := store.EventChange{Name: trimmed(req.Name), Link: trimmed(req.Link), Tag: trimmed(req.Tag)}
+	switch {
+	case c.Name == nil && c.Link == nil && c.Tag == nil:
+		refuse(w, http.StatusBadRequest, CodeInvalid, "A change sets name, link or tag.")
+		return
+	case c.Name != nil && (*c.Name == "" || utf8.RuneCountInString(*c.Name) > 512):
+		refuse(w, http.StatusBadRequest, CodeInvalid, "name is 1 to 512 characters.")
+		return
+	case c.Tag != nil && utf8.RuneCountInString(*c.Tag) > 128:
+		refuse(w, http.StatusBadRequest, CodeInvalid, "tag is 128 characters at most, or \"\" to take it away.")
+		return
+	case c.Link != nil && *c.Link != "" && !absoluteLink(*c.Link):
+		refuse(w, http.StatusBadRequest, CodeInvalid, "link is a whole http or https address of 2048 characters at most, or \"\" to take it away.")
+		return
+	}
+	rng, err := s.store.Period(r.Context(), p, q.Get("period"))
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	dry := q.Get("dry") == "true"
+	n, err := s.store.ChangeEvents(r.Context(), p, rng, f, c, dry)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if !dry {
+		s.log.Info("events changed", "user", callerOf(r).user.ID, "project", p.ID, "count", n)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"events": n, "dry": dry})
+}
+
+// trimmed is v without the spaces around it, nil kept nil.
+func trimmed(v *string) *string {
+	if v == nil {
+		return nil
+	}
+	t := strings.TrimSpace(*v)
+	return &t
+}
+
+// absoluteLink is whether v is a whole http or https address, as an event's link is kept.
+func absoluteLink(v string) bool {
+	u, err := url.Parse(v)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" && utf8.RuneCountInString(v) <= 2048
 }
 
 func (s *Server) live(w http.ResponseWriter, r *http.Request) {

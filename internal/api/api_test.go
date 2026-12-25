@@ -519,6 +519,66 @@ func TestAVisitorCameFromWhereTheirFirstVisitDid(t *testing.T) {
 	}
 }
 
+func TestEventsAlreadyCountedArePutRight(t *testing.T) {
+	h := newHarness(t)
+	a := h.admin()
+	s := a.site("Vyrtsev")
+	a.do("POST", "/api/v1/projects/"+s.id+"/types", map[string]any{"slug": "play", "label": "Plays"}).want(t, 201)
+	play := func(name string, at time.Time, ua string) {
+		h.send(s, map[string]any{"type": "play", "name": name, "link": "https://vyrtsev.com/albums/one", "tag": "album",
+			"visitor": "0193b6e2-7c1a-7d3e-9f00-2b1c4d5e6f70", "at": float64(at.Unix()),
+			"request": map[string]any{"headers": map[string]any{"User-Agent": ua}}}).want(t, 202)
+	}
+	// Three of the old name, one long ago and one a bot's; two of the right one; and a view.
+	play("My Song 212", h.now.Add(-time.Hour), iphone)
+	play("My Song 212", h.now.AddDate(0, -2, 0), iphone)
+	play("My Song 212", h.now.Add(-time.Hour), googlebot)
+	play("Oliko", h.now.Add(-time.Hour), iphone)
+	play("Oliko", h.now.Add(-2*time.Hour), iphone)
+	h.send(s, map[string]any{"type": "pageview", "name": "My Song 212", "link": "https://vyrtsev.com/albums/one",
+		"visitor": "0193b6e2-7c1a-7d3e-9f00-2b1c4d5e6f70"}).want(t, 202)
+	events := "/api/v1/projects/" + s.id + "/events"
+	names := func(typ string) map[string]string {
+		out := map[string]string{}
+		list := a.do("GET", "/api/v1/projects/"+s.id+"/lists/names?type="+typ+"&period=all&who=all", nil).want(t, 200)
+		for _, r := range list.get("rows").([]any) {
+			r := r.(map[string]any)
+			out[r["key"].(string)] = fmt.Sprintf("%v %v", r["events"], r["link"])
+		}
+		return out
+	}
+
+	read := a.do("POST", "/api/auth/tokens", map[string]any{"name": "script", "scope": "read", "expiresIn": "1d", "idleFor": "never"}).want(t, 201).str("secret")
+	h.with(read).do("PATCH", events+"?type=play", map[string]any{"link": "https://vyrtsev.com/music"}).want(t, 403)
+	a.do("PATCH", events, map[string]any{"link": "https://vyrtsev.com/music"}).want(t, 400)
+	a.do("PATCH", events+"?type=play", map[string]any{}).want(t, 400)
+	a.do("PATCH", events+"?type=play", map[string]any{"link": "/music"}).want(t, 400)
+	a.do("PATCH", events+"?type=play", map[string]any{"name": " "}).want(t, 400)
+
+	// Counted first, and nothing changed by it; then every play, of all time and bots' too.
+	dry := a.do("PATCH", events+"?type=play&dry=true", map[string]any{"link": "https://vyrtsev.com/music"}).want(t, 200)
+	if dry.num("events") != 5 || dry.get("dry") != true || names("play")["Oliko"] != "2 https://vyrtsev.com/albums/one" {
+		t.Fatalf("dry: %s, names %v", dry.raw, names("play"))
+	}
+	if n := a.do("PATCH", events+"?type=play", map[string]any{"link": "https://vyrtsev.com/music"}).want(t, 200).num("events"); n != 5 {
+		t.Fatalf("%d plays relinked", n)
+	}
+	if n := a.do("PATCH", events+"?type=play&name="+url.QueryEscape("My Song 212"), map[string]any{"name": "Oliko", "tag": ""}).want(t, 200).num("events"); n != 3 {
+		t.Fatalf("%d plays renamed", n)
+	}
+	if got := names("play"); len(got) != 1 || got["Oliko"] != "5 https://vyrtsev.com/music" {
+		t.Fatalf("plays after: %v", got)
+	}
+	if got := names("pageview"); got["My Song 212"] != "1 https://vyrtsev.com/albums/one" {
+		t.Fatalf("a view was changed: %v", got)
+	}
+	// The rest of each event as it was: the renamed ones lost their tag, the others kept it.
+	tags := a.do("GET", "/api/v1/projects/"+s.id+"/lists/tags?type=play&period=all&who=all", nil).want(t, 200)
+	if tags.str("rows", 0, "key") != "album" || tags.num("rows", 0, "events") != 2 {
+		t.Fatalf("tags after: %s", tags.raw)
+	}
+}
+
 func TestSomebodyElsesProjectIsNotFound(t *testing.T) {
 	h := newHarness(t)
 	a := h.admin()

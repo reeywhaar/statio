@@ -2237,6 +2237,330 @@
      }
     ],
     "description": "Visitor data filters as visitor.data.{key}=value, and not.visitor.data.{key}=value to leave one out."
+   },
+   "patch": {
+    "summary": "Set the name, link or tag of the events the log's filters pick, a site's mistake put right. type is required; the period is all of it and who everybody unless given. The rest of each event stays as it was.",
+    "x-statio-scope": "write",
+    "responses": {
+     "200": {
+      "description": "How many events were changed, or with dry would be.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "events": {
+           "type": "integer"
+          },
+          "dry": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "A project's id, as p_3f9a1c0d2b7e.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "description": "The period of the events changed: all of it unless given.",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "24h",
+        "7d",
+        "30d",
+        "90d",
+        "12mo",
+        "all"
+       ],
+       "default": "30d"
+      }
+     },
+     {
+      "name": "who",
+      "in": "query",
+      "required": false,
+      "description": "Whose events are changed: people, bots or all, all unless given.",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "people",
+        "bots",
+        "all"
+       ],
+       "default": "people"
+      }
+     },
+     {
+      "name": "type",
+      "in": "query",
+      "required": true,
+      "description": "An event type's slug. Required: no change reaches a whole project.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "name",
+      "in": "query",
+      "required": false,
+      "description": "A name.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "tag",
+      "in": "query",
+      "required": false,
+      "description": "A tag.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "referrer",
+      "in": "query",
+      "required": false,
+      "description": "A referrer's host, or direct for none.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "source",
+      "in": "query",
+      "required": false,
+      "description": "A campaign's source.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "campaign",
+      "in": "query",
+      "required": false,
+      "description": "A campaign's name.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "country",
+      "in": "query",
+      "required": false,
+      "description": "An ISO 3166 code, or unknown.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "browser",
+      "in": "query",
+      "required": false,
+      "description": "A browser, or unknown.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "os",
+      "in": "query",
+      "required": false,
+      "description": "A system, or unknown.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "device",
+      "in": "query",
+      "required": false,
+      "description": "desktop, phone, tablet or unknown.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "visitor",
+      "in": "query",
+      "required": false,
+      "description": "A visitor's UUID, or part of one: every visitor whose id holds it.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "ip",
+      "in": "query",
+      "required": false,
+      "description": "An address events came from, IPv4 or IPv6.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.type",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `type` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.name",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `name` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.tag",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `tag` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.referrer",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `referrer` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.source",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `source` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.campaign",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `campaign` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.country",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `country` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.browser",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `browser` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.os",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `os` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.device",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `device` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.visitor",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `visitor` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "not.ip",
+      "in": "query",
+      "required": false,
+      "description": "Leaves out the events `ip` would keep with this value.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "dry",
+      "in": "query",
+      "required": false,
+      "description": "true to count the events it would change, and change none.",
+      "schema": {
+       "type": "boolean"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+         },
+         "link": {
+          "type": "string",
+          "maxLength": 2048,
+          "description": "A whole http or https address, or \"\" to take the link away."
+         },
+         "tag": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "\"\" to take the tag away."
+         }
+        },
+        "description": "At least one of them."
+       }
+      }
+     }
+    }
    }
   },
   "/api/v1/projects/{id}/events/{event}": {

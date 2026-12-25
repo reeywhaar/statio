@@ -152,6 +152,15 @@ browser, os, device, userAgent}], older, newer}`. `before` and `after` are an ev
 `older` and `newer` the ids to page with, `null` at either end. `network` is `{owner, country}`
 where it is known yet, and `null` where not ([dashboard.md](dashboard.md#who-holds-an-address-is-asked-of-its-registry)).
 
+`PATCH /api/v1/projects/{id}/events?type=…&dry=` `{name?, link?, tag?}` — `{events, dry}`: the
+events the log's filters pick get the name, link or tag given, a site's mistake put right, and
+`events` says how many; with `dry=true` it only counts them. `type` is required, so no query
+changes a whole project; the period is all of it and `who` everybody unless given, so a change
+does not leave the older events or the bots' behind. A link is a whole `http` or `https` address,
+and a link or a tag `""` takes it away. The rest of each event stays: its id, moment, type,
+visitor, address and user agent. Events of a name changed to one that has its own count together
+under it from then on.
+
 `DELETE /api/v1/projects/{id}/events/{eventId}` — `204`: one event, one sent by mistake. Its
 visitor is seen first and last when their other events were, and goes with it if it was their
 only one. Find an event's id in the log, under the filters that pick it out.
