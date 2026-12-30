@@ -365,10 +365,12 @@ type EventType struct {
 	LastEvent int64  `json:"lastEvent"`
 }
 
-// Types is a project's event types, in the order they were made, which is the dashboard's. With
-// counts, each type's events and when the last arrived.
+// Types is a project's event types, in the order its owner put them, which is the dashboard's,
+// those never arranged after in the order they were made. With counts, each type's events and
+// when the last arrived.
 func (s *Store) Types(ctx context.Context, p Project, counts bool) ([]EventType, error) {
-	rows, err := s.reader.QueryContext(ctx, `SELECT seq, id, slug, label, color, created_at FROM event_types WHERE project_seq = ? AND deleted_at = 0 ORDER BY seq`, p.Seq)
+	rows, err := s.reader.QueryContext(ctx, `SELECT seq, id, slug, label, color, created_at FROM event_types WHERE project_seq = ? AND deleted_at = 0
+		ORDER BY position IS NULL, position, seq`, p.Seq)
 	if err != nil {
 		return nil, err
 	}
@@ -550,6 +552,51 @@ func (s *Store) DeleteType(ctx context.Context, p Project, id string) error {
 	}
 	s.changed()
 	s.wakeSweep()
+	return nil
+}
+
+// SetTypeOrder puts p's event types in the order given, by id: the listed ones first, then the
+// others as they were.
+func (s *Store) SetTypeOrder(ctx context.Context, p Project, order []string) error {
+	types, err := s.Types(ctx, p, false)
+	if err != nil {
+		return err
+	}
+	if len(order) == 0 {
+		return Invalid("List the event types in their new order.")
+	}
+	theirs := map[string]bool{}
+	for _, t := range types {
+		theirs[t.ID] = true
+	}
+	listed := map[string]bool{}
+	for _, id := range order {
+		switch {
+		case !theirs[id]:
+			return NotFound("This project has no event type %s.", id)
+		case listed[id]:
+			return Invalid("Each event type is listed once.")
+		}
+		listed[id] = true
+	}
+	next := append([]string{}, order...)
+	for _, t := range types {
+		if !listed[t.ID] {
+			next = append(next, t.ID)
+		}
+	}
+	err = s.inTx(ctx, func(tx *sql.Tx) error {
+		for i, id := range next {
+			if _, err := tx.ExecContext(ctx, `UPDATE event_types SET position = ? WHERE id = ? AND project_seq = ?`, i, id, p.Seq); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	s.changed()
 	return nil
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   useMutation,
   useQuery,
@@ -16,6 +16,7 @@ import {
   patchProjectsByIdTypesById,
   postProjectsByIdKeys,
   postProjectsByIdTypes,
+  putProjectsByIdTypesOrder,
 } from "@app/api/actions";
 import { qk } from "@app/api/keys";
 import { messageOf } from "@app/api/transport";
@@ -34,6 +35,7 @@ import { useConfirm } from "@app/components/Confirm";
 import { CopyBox } from "@app/components/CopyButton";
 import { Dialog } from "@app/components/Dialog";
 import { DummyRows } from "@app/components/Dummy";
+import { GripIcon } from "@app/components/icons/Icon";
 import { Field, Fields, Group } from "@app/components/Field";
 import { useGuardedClose } from "@app/components/guard";
 import { Panel } from "@app/components/Panel";
@@ -41,6 +43,7 @@ import { Select } from "@app/components/Select";
 import { TextField } from "@app/components/TextField";
 import { ago, counted, dateTime, full } from "@app/format";
 import { BadgesPanel } from "@app/islands/app/BadgesPanel";
+import { useCarry } from "@app/islands/app/carry";
 import { retentionLabel, retentions } from "@app/islands/app/Projects";
 import { ProjectNav, useProject, useTypes } from "@app/islands/app/ProjectNav";
 import { go, paths } from "@app/islands/app/route";
@@ -245,6 +248,10 @@ function EditProjectDialog({
   );
 }
 
+/**
+ * The project's event types, in the dashboard's order, which each one's grip drags it through: a
+ * line shows where it will land. The arrow keys move one on its grip too.
+ */
 function TypesPanel({
   id,
   state,
@@ -252,8 +259,56 @@ function TypesPanel({
   id: string;
   state: UseQueryResult<{ types: EventType[] }>;
 }) {
+  const client = useQueryClient();
   const types = state.data?.types ?? [];
   const [adding, setAdding] = useState(false);
+  const [error, setError] = useState("");
+  // Shown in the new order at once, and back as it was if the server refuses it. The dashboard's
+  // tiles, chart and lists read the same query, so they follow with it.
+  const arrange = useMutation({
+    mutationFn: (ids: string[]) => putProjectsByIdTypesOrder(id, ids),
+    onMutate: async (ids) => {
+      setError("");
+      await client.cancelQueries({ queryKey: qk.types(id) });
+      const before = client.getQueryData<{ types: EventType[] }>(qk.types(id));
+      if (before) {
+        client.setQueryData(qk.types(id), {
+          types: ids.flatMap((i) => before.types.filter((t) => t.id === i)),
+        });
+      }
+      return before;
+    },
+    onError: (err, _ids, before) => {
+      if (before) client.setQueryData(qk.types(id), before);
+      setError(messageOf(err));
+    },
+    onSuccess: (now) => client.setQueryData(qk.types(id), now),
+  });
+  // The type being carried, and the one it would go before or after.
+  const [carrying, setCarrying] = useState<string | null>(null);
+  const [onto, setOnto] = useState<string | null>(null);
+  const ids = types.map((t) => t.id);
+  const down =
+    carrying && onto ? ids.indexOf(carrying) < ids.indexOf(onto) : false;
+  const drop = () => {
+    setCarrying(null);
+    setOnto(null);
+    if (!carrying || !onto) return;
+    const next = ids.filter((i) => i !== carrying);
+    next.splice(ids.indexOf(onto), 0, carrying);
+    arrange.mutate(next);
+  };
+  // A type moved one place by the arrow keys.
+  const step = (typeId: string, by: number) => {
+    const from = ids.indexOf(typeId);
+    const to = from + by;
+    if (from < 0 || to < 0 || to >= ids.length) return false;
+    const next = [...ids];
+    next.splice(from, 1);
+    next.splice(to, 0, typeId);
+    arrange.mutate(next);
+    return true;
+  };
   return (
     <Panel
       title="Event types"
@@ -276,10 +331,23 @@ function TypesPanel({
             className="flex flex-col divide-y divide-line rounded-lg border border-line bg-bg"
           >
             {types.map((t) => (
-              <TypeItem key={t.id} id={id} type={t} types={types} />
+              <TypeItem
+                key={t.id}
+                id={id}
+                type={t}
+                types={types}
+                carried={t.id === carrying}
+                landing={onto === t.id ? (down ? "after" : "before") : null}
+                onStart={() => setCarrying(t.id)}
+                onOver={(over) => setOnto(over === t.id ? null : over)}
+                onDrop={drop}
+                onStep={(by) => step(t.id, by)}
+              />
             ))}
           </ul>
-        ) : (
+        ) : null}
+        {error ? <p className="text-sm text-accent">{error}</p> : null}
+        {types.length ? null : (
           <p className="text-sm text-muted">
             No event types yet. Events are dropped until you add one.
           </p>
@@ -295,19 +363,46 @@ function TypesPanel({
   );
 }
 
+/** A type in the list: its grip carries it into its place, or moves it with the arrow keys. */
 function TypeItem({
   id,
   type: t,
   types,
+  carried,
+  landing,
+  onStart,
+  onOver,
+  onDrop,
+  onStep,
 }: {
   id: string;
   type: EventType;
   types: EventType[];
+  /** Being carried: it stays where it is, faded, until it is let go. */
+  carried: boolean;
+  /** Where a type carried over this one would land, beside it. */
+  landing: "before" | "after" | null;
+  onStart: () => void;
+  /** Carried over the type with this id, or over none. */
+  onOver: (id: string | null) => void;
+  onDrop: () => void;
+  /** Moved one place up or down; false where it cannot go. */
+  onStep: (by: number) => boolean;
 }) {
   const client = useQueryClient();
   const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
+  const arrangeable = types.length > 1;
+  const carry = useCarry({
+    find: "[data-type]",
+    grip: "[data-grip]",
+    enabled: arrangeable,
+    onStart,
+    onOver: (el) => onOver(el?.dataset.type ?? null),
+    onDrop,
+  });
+  const grip = useRef<HTMLButtonElement>(null);
   const remove = useMutation({
     mutationFn: () => deleteProjectsByIdTypesById(id, t.id),
     onSuccess: () => client.invalidateQueries({ queryKey: qk.project(id) }),
@@ -330,7 +425,45 @@ function TypeItem({
   };
 
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-(--h-padding) py-2.5">
+    <li
+      data-type={t.id}
+      className={`relative flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 pr-(--h-padding) ${arrangeable ? "pl-2" : "pl-(--h-padding)"} ${carried ? "opacity-40" : ""}`}
+    >
+      {arrangeable ? (
+        <button
+          type="button"
+          data-grip
+          ref={(el) => {
+            grip.current = el;
+            return carry.hold(el);
+          }}
+          aria-label={`Move ${t.label}`}
+          title="Drag to move, or use the arrow keys"
+          draggable={false}
+          onPointerDown={carry.press}
+          onPointerMove={carry.move}
+          onPointerUp={carry.release}
+          onPointerCancel={carry.cancel}
+          onContextMenu={carry.menu}
+          onKeyDown={(e) => {
+            const by = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+            if (!by || !onStep(by)) return;
+            e.preventDefault();
+            // Moved in the page, the grip loses focus; it is given back.
+            requestAnimationFrame(() => grip.current?.focus());
+          }}
+          className="shrink-0 cursor-grab touch-none self-stretch rounded px-0.5 text-faint select-none hover:bg-fill hover:text-fg active:cursor-grabbing"
+        >
+          <GripIcon />
+        </button>
+      ) : null}
+      {/* Absolute, so it takes no room and the rows do not shift under the pointer. */}
+      {landing ? (
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-x-0 h-0.5 bg-fg ${landing === "after" ? "-bottom-px" : "-top-px"}`}
+        />
+      ) : null}
       <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Swatch color={colorOf(t.color)} />

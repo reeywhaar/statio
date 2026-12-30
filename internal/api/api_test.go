@@ -579,6 +579,48 @@ func TestEventsAlreadyCountedArePutRight(t *testing.T) {
 	}
 }
 
+func TestEventTypesArePutInTheOrderGiven(t *testing.T) {
+	h := newHarness(t)
+	a := h.admin()
+	s := a.site("Blog")
+	a.do("POST", "/api/v1/projects/"+s.id+"/types", map[string]any{"slug": "play", "label": "Plays"}).want(t, 201)
+	types := "/api/v1/projects/" + s.id + "/types"
+	slugs := func(got answer) string {
+		var out []string
+		for _, ty := range got.get("types").([]any) {
+			out = append(out, ty.(map[string]any)["slug"].(string))
+		}
+		return strings.Join(out, " ")
+	}
+	ids := map[string]string{}
+	for _, ty := range a.do("GET", types, nil).want(t, 200).get("types").([]any) {
+		ty := ty.(map[string]any)
+		ids[ty["slug"].(string)] = ty["id"].(string)
+	}
+	if got := slugs(a.do("GET", types, nil).want(t, 200)); got != "pageview like play" {
+		t.Fatalf("made in the order %s", got)
+	}
+	order := types + "/order"
+	read := a.do("POST", "/api/auth/tokens", map[string]any{"name": "script", "scope": "read", "expiresIn": "1d", "idleFor": "never"}).want(t, 201).str("secret")
+	h.with(read).do("PUT", order, map[string]any{"types": []string{ids["play"]}}).want(t, 403)
+	a.do("PUT", order, map[string]any{"types": []string{}}).want(t, 400)
+	a.do("PUT", order, map[string]any{"types": []string{ids["play"], ids["play"]}}).want(t, 400)
+	a.do("PUT", order, map[string]any{"types": []string{"ty_000000000000"}}).want(t, 404)
+
+	// Those listed first, the rest after as they were; the answer and every read are in it.
+	if got := slugs(a.do("PUT", order, map[string]any{"types": []string{ids["play"], ids["pageview"]}}).want(t, 200)); got != "play pageview like" {
+		t.Fatalf("answered in the order %s", got)
+	}
+	if got := slugs(a.do("GET", types, nil).want(t, 200)); got != "play pageview like" {
+		t.Fatalf("listed in the order %s", got)
+	}
+	// One made since goes last.
+	a.do("POST", types, map[string]any{"slug": "share", "label": "Shares"}).want(t, 201)
+	if got := slugs(a.do("GET", types, nil).want(t, 200)); got != "play pageview like share" {
+		t.Fatalf("a new type in the order %s", got)
+	}
+}
+
 func TestSomebodyElsesProjectIsNotFound(t *testing.T) {
 	h := newHarness(t)
 	a := h.admin()

@@ -41,6 +41,7 @@ const api = {
   postProjectsByIdTypes: vi.fn(),
   patchProjectsByIdTypesById: vi.fn(),
   deleteProjectsByIdTypesById: vi.fn(),
+  putProjectsByIdTypesOrder: vi.fn(),
   postProjectsByIdKeys: vi.fn(),
   deleteProjectsByIdKeysById: vi.fn(),
   deleteProjectsById: vi.fn(),
@@ -61,6 +62,8 @@ vi.mock("@app/api/actions", () => ({
   deleteProjectsByIdKeysById: (...a: unknown[]) =>
     api.deleteProjectsByIdKeysById(...a),
   deleteProjectsById: (...a: unknown[]) => api.deleteProjectsById(...a),
+  putProjectsByIdTypesOrder: (...a: unknown[]) =>
+    api.putProjectsByIdTypesOrder(...a),
 }));
 
 afterEach(() => vi.clearAllMocks());
@@ -73,6 +76,174 @@ function open() {
 }
 
 const named = (name: string) => screen.findByRole("dialog", { name });
+
+/** The event types as listed, by label, top to bottom. */
+const order = () =>
+  within(screen.getByRole("list", { name: "Event types" }))
+    .getAllByRole("listitem")
+    .map((li) => li.querySelector(".font-medium")?.textContent);
+/** A type's row, by its label. */
+const typeRow = (label: string) =>
+  within(screen.getByRole("list", { name: "Event types" }))
+    .getByText(label)
+    .closest("li")!;
+
+describe("putting the event types in order", () => {
+  const like: EventType = {
+    ...pageview,
+    id: "ty_000000000002",
+    slug: "like",
+    label: "Likes",
+  };
+  const share: EventType = {
+    ...pageview,
+    id: "ty_000000000003",
+    slug: "share",
+    label: "Shares",
+  };
+  // Every row is somewhere to land; which one is the test's to say.
+  let under: Element | null = null;
+  const start = async () => {
+    document.elementFromPoint = () => under;
+    api.getProjectsById.mockResolvedValue({ project });
+    api.getProjectsByIdTypes.mockResolvedValue({
+      types: [pageview, like, share],
+    });
+    api.getProjectsByIdKeys.mockResolvedValue({ keys: [key] });
+    mount(<ProjectSettings project={project.id} />);
+    await screen.findByRole("button", { name: "Move Shares" });
+  };
+
+  it("carries one by its grip, with a line where it will land, and shows the new order at once", async () => {
+    api.putProjectsByIdTypesOrder.mockReturnValue(new Promise(() => {}));
+    await start();
+    const grip = screen.getByRole("button", { name: "Move Shares" });
+    under = typeRow("Page views");
+    fireEvent.pointerDown(grip, {
+      button: 0,
+      pointerId: 1,
+      pointerType: "mouse",
+      clientX: 10,
+      clientY: 90,
+    });
+    fireEvent.pointerMove(grip, {
+      pointerId: 1,
+      pointerType: "mouse",
+      clientX: 10,
+      clientY: 10,
+    });
+    expect(
+      typeRow("Page views").querySelector('[aria-hidden="true"].bg-fg'),
+    ).toBeTruthy();
+    fireEvent.pointerUp(grip, { pointerId: 1 });
+    await waitFor(() =>
+      expect(api.putProjectsByIdTypesOrder).toHaveBeenCalledWith(project.id, [
+        share.id,
+        pageview.id,
+        like.id,
+      ]),
+    );
+    await waitFor(() =>
+      expect(order()).toEqual(["Shares", "Page views", "Likes"]),
+    );
+  });
+
+  it("scrolls the page while one is carried near the window's edge, and stops when it is let go", async () => {
+    api.putProjectsByIdTypesOrder.mockReturnValue(new Promise(() => {}));
+    // Frames run by hand, and a page that scrolls nowhere.
+    const frames: FrameRequestCallback[] = [];
+    const raf = vi
+      .spyOn(window, "requestAnimationFrame")
+      .mockImplementation((f) => frames.push(f));
+    const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
+    try {
+      await start();
+      const grip = screen.getByRole("button", { name: "Move Shares" });
+      under = typeRow("Likes");
+      const bottom = window.innerHeight;
+      fireEvent.pointerDown(grip, {
+        button: 0,
+        pointerId: 1,
+        pointerType: "touch",
+        clientX: 10,
+        clientY: bottom / 2,
+      });
+      // In the middle of the window, nothing scrolls.
+      fireEvent.pointerMove(grip, {
+        pointerId: 1,
+        pointerType: "touch",
+        clientX: 10,
+        clientY: bottom / 2 + 20,
+      });
+      frames.shift()?.(0);
+      expect(scrollBy).not.toHaveBeenCalled();
+      // 20px from the bottom, 60 into the edge: down by a quarter of that, every frame.
+      fireEvent.pointerMove(grip, {
+        pointerId: 1,
+        pointerType: "touch",
+        clientX: 10,
+        clientY: bottom - 20,
+      });
+      frames.shift()?.(0);
+      frames.shift()?.(0);
+      expect(scrollBy).toHaveBeenNthCalledWith(1, 0, 15);
+      expect(scrollBy).toHaveBeenCalledTimes(2);
+      fireEvent.pointerUp(grip, { pointerId: 1 });
+      // The frame asked for before it was let go does nothing, and asks for no other.
+      frames.shift()?.(0);
+      expect(scrollBy).toHaveBeenCalledTimes(2);
+      expect(frames).toHaveLength(0);
+    } finally {
+      raf.mockRestore();
+      scrollBy.mockRestore();
+    }
+  });
+
+  it("moves one with the arrow keys on its grip", async () => {
+    api.putProjectsByIdTypesOrder.mockResolvedValue({
+      types: [like, pageview, share],
+    });
+    await start();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Move Likes" }), {
+      key: "ArrowUp",
+    });
+    await waitFor(() =>
+      expect(api.putProjectsByIdTypesOrder).toHaveBeenCalledWith(project.id, [
+        like.id,
+        pageview.id,
+        share.id,
+      ]),
+    );
+    await waitFor(() =>
+      expect(order()).toEqual(["Likes", "Page views", "Shares"]),
+    );
+    // The first goes no higher.
+    fireEvent.keyDown(screen.getByRole("button", { name: "Move Likes" }), {
+      key: "ArrowUp",
+    });
+    expect(api.putProjectsByIdTypesOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts them back as they were, saying why, when the server refuses", async () => {
+    api.putProjectsByIdTypesOrder.mockRejectedValue(
+      new ApiError(
+        404,
+        "not_found",
+        "This project has no event type ty_000000000003.",
+      ),
+    );
+    await start();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Move Shares" }), {
+      key: "ArrowUp",
+    });
+    expect(
+      await screen.findByText(
+        "This project has no event type ty_000000000003.",
+      ),
+    ).toBeTruthy();
+    expect(order()).toEqual(["Page views", "Likes", "Shares"]);
+  });
+});
 
 describe("a project's settings", () => {
   it("asks before a shorter retention, saying how many events go", async () => {

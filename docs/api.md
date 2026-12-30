@@ -72,7 +72,8 @@ how many first, for the dialog to say.
 ## Event types
 
 `GET /api/v1/projects/{id}/types` — `{types: [{id, slug, label, color, created, events,
-lastEvent}]}`, in the order they were made, which is the dashboard's.
+lastEvent}]}`, in the dashboard's order: as put, and those never put after, in the order they were
+made.
 
 `POST /api/v1/projects/{id}/types` `{slug, label, color?}` — `201 {type}`. A slug is 1 to 64 of
 `a-z`, `0-9`, `_`, `-` and `.`, starting with a letter or a digit, one of the project's types'
@@ -83,6 +84,9 @@ only. A label is 1 to 50 characters. `color` is the number of one of the palette
 stay its own under a new slug, and a site still sending the old one is dropped `unknown_type`.
 
 `DELETE /api/v1/projects/{id}/types/{typeId}` — `204`, with its events.
+
+`PUT /api/v1/projects/{id}/types/order` `{types}` — `{types}`, as `GET` lists them: the types
+named, by id, in this order, then the others as they were. Each once.
 
 ## Keys
 

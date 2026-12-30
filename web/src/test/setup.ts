@@ -22,6 +22,11 @@ if (typeof HTMLDialogElement !== "undefined") {
   HTMLDialogElement.prototype.close ??= close;
 }
 
+/** jsdom has no pointer capture, which a drag by a grip takes. */
+if (typeof HTMLElement !== "undefined") {
+  HTMLElement.prototype.setPointerCapture ??= () => {};
+}
+
 /** jsdom lays nothing out, and has no ResizeObserver to say so. */
 globalThis.ResizeObserver ??= class {
   observe() {}

@@ -42,7 +42,8 @@ list is noise in the one thing those lists are read for.
 
 ## Tiles and the chart
 
-A tile for visitors and one for each event type, in the order the types were made: the period's
+A tile for visitors and one for each event type, in the types' order, which the settings page puts
+them in by their grips: the period's
 number, and under it how many were bots. Under them a line for each, in its type's color, as a
 graph or as a table; a tile turns its line off and on. The pointer over a point shows that
 hour's, day's or month's numbers.

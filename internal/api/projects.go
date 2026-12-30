@@ -142,6 +142,30 @@ func (s *Server) listTypes(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"types": types})
 }
 
+// orderTypes puts the project's event types in the order given, and answers with them so.
+func (s *Server) orderTypes(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Types []string `json:"types"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	p, ok := s.project(w, r)
+	if !ok {
+		return
+	}
+	if err := s.store.SetTypeOrder(r.Context(), p, req.Types); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	types, err := s.store.Types(r.Context(), p, true)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"types": types})
+}
+
 func (s *Server) createType(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Slug  string `json:"slug"`

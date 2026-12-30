@@ -117,6 +117,7 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store, spa *SPA, in *in
 	s.mux.Handle("GET /api/v1/projects/{id}/older", s.read(s.older))
 	s.mux.Handle("GET /api/v1/projects/{id}/types", s.read(s.listTypes))
 	s.mux.Handle("POST /api/v1/projects/{id}/types", s.write(s.createType))
+	s.mux.Handle("PUT /api/v1/projects/{id}/types/order", s.write(s.orderTypes))
 	s.mux.Handle("PATCH /api/v1/projects/{id}/types/{type}", s.write(s.patchType))
 	s.mux.Handle("DELETE /api/v1/projects/{id}/types/{type}", s.write(s.deleteType))
 	s.mux.Handle("GET /api/v1/projects/{id}/keys", s.read(s.listKeys))

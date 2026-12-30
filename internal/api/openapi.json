@@ -1055,6 +1055,69 @@
     }
    }
   },
+  "/api/v1/projects/{id}/types/order": {
+   "put": {
+    "summary": "Put the event types in this order, the dashboard's: those named, by id, first, then the others as they were.",
+    "x-statio-scope": "write",
+    "responses": {
+     "200": {
+      "description": "Types.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "types": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/EventType"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Refusal"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "A project's id, as p_3f9a1c0d2b7e.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "types"
+        ],
+        "properties": {
+         "types": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+           "type": "string"
+          },
+          "description": "Event type ids, each once."
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/projects/{id}/types/{type}": {
    "patch": {
     "summary": "Change an event type. Its events stay its own under a new slug.",

@@ -156,6 +156,13 @@ export const patchProjectsByIdTypesById = (
     body,
   });
 
+/** The project's event types in this order, by id: the listed first, then the rest as they were. */
+export const putProjectsByIdTypesOrder = (id: string, types: string[]) =>
+  request<EventTypes>(`/api/v1/projects/${enc(id)}/types/order`, {
+    method: "PUT",
+    body: { types },
+  });
+
 export const deleteProjectsByIdTypesById = (id: string, typeId: string) =>
   request<void>(`/api/v1/projects/${enc(id)}/types/${enc(typeId)}`, {
     method: "DELETE",
