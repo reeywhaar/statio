@@ -21,6 +21,7 @@ import { deviceName, orUnknown } from "@app/islands/app/Filters";
 import { typesIn } from "@app/islands/app/route";
 import { BotMark, OpenLink } from "@app/islands/app/EventList";
 import { VisitorId } from "@app/islands/app/VisitorId";
+import { useWide } from "@app/media";
 
 /** How many rows a list shows, and how many its dialog asks for at most. */
 const shown = 10;
@@ -42,7 +43,8 @@ type To = (set: Filters) => string;
 
 /**
  * The lists, ten rows each, in four groups of tabs: what was counted, where from, on what, and
- * who. Pressing a row adds its filter.
+ * who. Pressing a row adds its filter. Side by side where there is room; on a phone, one group at
+ * a time under a row of the four, so the log below is a short scroll away rather than four panels'.
  */
 export function Lists({
   id,
@@ -119,6 +121,34 @@ export function Lists({
     { id: "data", label: "Data", list: "data", ask: view, named: "Data" },
   ];
   const props = { id, view, to };
+  const wide = useWide();
+  const [group, setGroup] = useState("What");
+  if (!wide) {
+    const groups = [
+      { title: "What", tabs: what },
+      { title: "From", tabs: from },
+      { title: "On", tabs: on },
+      { title: "Who", tabs: who },
+    ];
+    const titles = groups.map((g) => g.title);
+    // Every group kept, the others hidden: each keeps its tab and its rows for coming back to.
+    return (
+      <div>
+        {groups.map((g) => (
+          <Group
+            key={g.title}
+            title={g.title}
+            tabs={g.tabs}
+            hidden={g.title !== group}
+            heading={
+              <GroupSwitch titles={titles} chosen={group} onChoose={setGroup} />
+            }
+            {...props}
+          />
+        ))}
+      </div>
+    );
+  }
   return (
     // Two columns, each as tall as its own lists: a row of the grid would stretch On, a few
     // browsers, to the height of Who beside it.
@@ -135,30 +165,72 @@ export function Lists({
   );
 }
 
+/** The four groups' titles, on a phone, as tabs between them in the place of one's title. */
+function GroupSwitch({
+  titles,
+  chosen,
+  onChoose,
+}: {
+  titles: string[];
+  chosen: string;
+  onChoose: (title: string) => void;
+}) {
+  return (
+    <div role="tablist" aria-label="Lists" className="flex gap-3">
+      {titles.map((t) => (
+        <button
+          key={t}
+          type="button"
+          role="tab"
+          aria-selected={t === chosen}
+          onClick={() => onChoose(t)}
+          className="text-sm font-semibold tracking-wide text-faint uppercase hover:text-fg aria-selected:text-fg"
+        >
+          {t}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Group({
   title,
   tabs,
   id,
   view,
   to,
+  heading,
+  hidden = false,
 }: {
   title: string;
   tabs: Tab[];
   id: string;
   view: Ask;
   to: To;
+  /** In the place of the title: the switch between the groups, on a phone. */
+  heading?: ReactNode;
+  hidden?: boolean;
 }) {
   const [chosen, setChosen] = useState(tabs[0]?.id ?? "");
   const tab = tabs.find((t) => t.id === chosen) ?? tabs[0];
   return (
     <section
       aria-label={title}
+      hidden={hidden}
       className="flex min-w-0 flex-col gap-2 rounded-lg border border-line bg-bg px-(--h-padding) py-3"
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="text-sm font-semibold tracking-wide uppercase">
-          {title}
-        </h2>
+      <div
+        className={
+          heading
+            ? "flex flex-col items-start gap-2"
+            : "flex flex-wrap items-center gap-x-3 gap-y-1"
+        }
+      >
+        {heading ?? (
+          <h2 className="text-sm font-semibold tracking-wide uppercase">
+            {title}
+          </h2>
+        )}
         {tabs.length > 1 ? (
           <div
             role="tablist"

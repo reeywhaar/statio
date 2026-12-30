@@ -49,7 +49,9 @@ hour's, day's or month's numbers.
 
 ## The lists
 
-Ten rows each, in tabs, the rest a press away, All 214…, in a dialog:
+Ten rows each, in tabs, the rest a press away, All 214…, in a dialog. Side by side in two columns
+where there is room; on a phone, one group at a time, under a row of the four groups' names to
+switch between them, so the log below is near:
 
 - **What**: a tab for each event type, its names by events, with visitors; a name with a link has
   a button opening it in another tab, and a tagged name its tags under it. Tags.

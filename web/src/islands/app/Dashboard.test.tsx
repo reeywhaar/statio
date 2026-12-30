@@ -216,6 +216,35 @@ describe("the dashboard", () => {
     expect(screen.queryByRole("button", { name: /Page views/ })).toBeNull();
   });
 
+  it("has the lists one group at a time on a phone, under a switch between the four", async () => {
+    // A phone: narrower than md.
+    window.matchMedia = ((q: string) => ({
+      matches: false,
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      at(defaultView);
+      const what = await screen.findByRole("region", { name: "What" });
+      expect(
+        within(what).getByRole("tab", { name: "Page views" }),
+      ).toBeTruthy();
+      expect(screen.queryByRole("region", { name: "From" })).toBeNull();
+      fireEvent.click(within(what).getByRole("tab", { name: "From" }));
+      const sources = await screen.findByRole("region", { name: "From" });
+      expect(
+        within(sources).getByRole("tab", { name: "Countries" }),
+      ).toBeTruthy();
+      expect(
+        within(sources).getByRole("tab", { name: "From", selected: true }),
+      ).toBeTruthy();
+      expect(screen.queryByRole("region", { name: "What" })).toBeNull();
+    } finally {
+      delete (window as { matchMedia?: unknown }).matchMedia;
+    }
+  });
+
   it("narrows everything to a row pressed, in the address", async () => {
     at({ ...defaultView, period: "7d" });
     const sources = await screen.findByRole("region", { name: "From" });
